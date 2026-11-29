@@ -62,7 +62,7 @@ export function SideNav({ activeTab, visibleTabs, doneToday, onSelect, onOpenSet
           <TabIcon name="oefensessie" className="w-5 h-5" />
         </span>
         <div>
-          <p className="font-bold leading-tight">Zeg Het Maar</p>
+          <p className="font-display text-lg font-bold leading-tight">Zeg Het Maar</p>
           <p className="text-xs text-gray-500">Nederlands oefenen</p>
         </div>
       </div>

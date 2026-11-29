@@ -1,11 +1,58 @@
 @import "tailwindcss";
 
+/*
+  The "Delfts" look: warm paper grays instead of Tailwind's cool ones, Delft blue as the
+  accent, a serif for headings and rounder corners. Done through Tailwind's variables, so the
+  components keep their normal classes.
+*/
+:root {
+  --radius-sm: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  --color-white: #fffdf9;
+  --color-gray-50: #faf8f4;
+  --color-gray-100: #f3efe8;
+  --color-gray-200: #e6e0d6;
+  --color-gray-300: #d4ccbf;
+  --color-gray-400: #a69d90;
+  --color-gray-500: #7a7166;
+  --color-gray-600: #5a524a;
+  --color-gray-700: #453f38;
+  --color-gray-800: #2c2823;
+  --color-gray-900: #1e1b17;
+  --color-gray-950: #100e0b;
+
+  --color-blue-50: #eef3fb;
+  --color-blue-100: #dbe5f6;
+  --color-blue-200: #b9cbec;
+  --color-blue-300: #8eaadd;
+  --color-blue-400: #5f84c9;
+  --color-blue-500: #3d63b0;
+  --color-blue-600: #2c4d96;
+  --color-blue-700: #233e7c;
+  --color-blue-800: #1f3566;
+  --color-blue-900: #1c2d53;
+  --color-blue-950: #121c36;
+
+  --font-display: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
 body {
-  background: #fafafa;
+  background: #f6f2ea;
+  color: var(--color-gray-900);
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 html.dark body {
-  background: #0e141b;
+  background: #161411;
   color: var(--color-gray-900);
 }
 
@@ -15,7 +62,7 @@ video::cue {
 }
 
 /*
-  Dark theme for FocusScreen, and for the whole app in dark mode (`dark` on <html>, see
+  Dark theme (warm, to match the light one) for FocusScreen, and for the whole app in dark mode (`dark` on <html>, see
   app/lib/theme.ts). Tailwind's color classes read these variables, so the practice
   tabs inside it keep their normal classes: white and light grays become dark surfaces, dark
   grays become light text, and each color swaps its light and dark ends (bg-green-50 turns into
@@ -24,18 +71,18 @@ video::cue {
 .focus-mode,
 html.dark {
   color-scheme: dark;
-  --color-white: #161f29;
-  --color-gray-50: #1a2430;
-  --color-gray-100: #202b37;
-  --color-gray-200: #2a3846;
-  --color-gray-300: #3a4a5b;
-  --color-gray-400: #8695a4;
-  --color-gray-500: #9aa8b6;
-  --color-gray-600: #b4c0cb;
-  --color-gray-700: #c9d4de;
-  --color-gray-800: #dce4eb;
-  --color-gray-900: #e8eef4;
-  --color-gray-950: #f3f6f9;
+  --color-white: #1f1c18;
+  --color-gray-50: #24211c;
+  --color-gray-100: #2a2621;
+  --color-gray-200: #37322b;
+  --color-gray-300: #4a443c;
+  --color-gray-400: #948b80;
+  --color-gray-500: #a69d91;
+  --color-gray-600: #bdb5aa;
+  --color-gray-700: #d1c9bf;
+  --color-gray-800: #e3ddd4;
+  --color-gray-900: #efeae3;
+  --color-gray-950: #f8f5f0;
 
   --color-red-50: oklch(25.8% 0.092 26.042);
   --color-red-100: oklch(39.6% 0.141 25.723);
@@ -95,14 +142,11 @@ html.dark {
 }
 
 @layer base {
-  /* A bare `border` uses the text color, which is far too bright on the dark screen. In the
+  /* A bare `border` uses the text color, which is far too strong in every theme. In the
      base layer, so a border color class still wins. */
-  .focus-mode *,
-  .focus-mode ::before,
-  .focus-mode ::after,
-  html.dark *,
-  html.dark ::before,
-  html.dark ::after {
+  *,
+  ::before,
+  ::after {
     border-color: var(--color-gray-200);
   }
 }

@@ -186,6 +186,10 @@ See `app/config.example.json` for the full shape. The default selectable model i
   ends. That makes the practice components dark inside `FocusScreen` without a second set of
   classes. Dark mode reuses the same block for the whole app (`html.dark`), plus a dark body
   background and text color. A new color shade a practice component uses may need a line there too.
+- **"Delfts" look through Tailwind's variables too:** `:root` in `globals.css` swaps Tailwind's
+  grays for warm paper tones and its blues for Delft blue, makes `rounded`/`rounded-lg`/`rounded-xl`
+  rounder and gives `h1`–`h3` (and `.font-display`) a serif. Every bare `border` gets `gray-200`
+  in the base layer, in light and dark. Components keep plain Tailwind classes.
 - **Service accounts can't create Drive files:** they have no storage quota of their own
   (Google's API rejects `files.create` outside a Shared Drive with "Service Accounts do not
   have storage quota"). Every Drive-backed feature must reuse a file the service account
