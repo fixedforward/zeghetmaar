@@ -16,6 +16,7 @@ export interface DailyGoal {
 export const CHATGPT_GOALS = [
   { type: 'schrijven', label: 'Schrijfoefening in ChatGPT' },
   { type: 'voorzetsels', label: 'Voorzetseloefening in ChatGPT' },
+  { type: 'actiebeschrijving', label: 'Actiebeschrijvingsoefening in ChatGPT' },
 ] as const satisfies readonly { type: Exclude<PracticeLogType, Tab>; label: string }[]
 
 export type ChatGptGoalType = (typeof CHATGPT_GOALS)[number]['type']

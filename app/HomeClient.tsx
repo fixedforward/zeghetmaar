@@ -60,6 +60,7 @@ export default function HomeClient() {
   const chatGptTrackers = {
     schrijven: usePracticeTracker('schrijven', !!session),
     voorzetsels: usePracticeTracker('voorzetsels', !!session),
+    actiebeschrijving: usePracticeTracker('actiebeschrijving', !!session),
   }
 
   const words = useWords(activeModel)
@@ -112,6 +113,7 @@ export default function HomeClient() {
       luisterenTracker.loadPracticeLog()
       chatGptTrackers.schrijven.loadPracticeLog()
       chatGptTrackers.voorzetsels.loadPracticeLog()
+      chatGptTrackers.actiebeschrijving.loadPracticeLog()
       quiz.loadPreparedFileIds()
     }
   }, [
@@ -119,6 +121,7 @@ export default function HomeClient() {
     oefenSessieTracker.loadPracticeLog, quizTracker.loadPracticeLog, clozeTracker.loadPracticeLog,
     taaleilandenTracker.loadPracticeLog, artikelenTracker.loadPracticeLog, luisterenTracker.loadPracticeLog,
     chatGptTrackers.schrijven.loadPracticeLog, chatGptTrackers.voorzetsels.loadPracticeLog,
+    chatGptTrackers.actiebeschrijving.loadPracticeLog,
     quiz.loadPreparedFileIds,
   ])
 
@@ -140,6 +143,7 @@ export default function HomeClient() {
     luisteren: luisterenTracker.practicedDates,
     schrijven: chatGptTrackers.schrijven.practicedDates,
     voorzetsels: chatGptTrackers.voorzetsels.practicedDates,
+    actiebeschrijving: chatGptTrackers.actiebeschrijving.practicedDates,
   }
   const goals = dailyGoalsFor(practicedDates, tabSettings.visibleTabs, today)
   const wordGoal = wordGoalFor(words.words, today)

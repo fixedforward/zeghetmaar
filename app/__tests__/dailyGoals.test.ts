@@ -4,7 +4,7 @@ import type { Tab, WordEntry } from '../types'
 
 const noDates = () => ({
   quiz: new Set<string>(), cloze: new Set<string>(), oefensessie: new Set<string>(), taaleilanden: new Set<string>(), artikelen: new Set<string>(), luisteren: new Set<string>(),
-  schrijven: new Set<string>(), voorzetsels: new Set<string>(),
+  schrijven: new Set<string>(), voorzetsels: new Set<string>(), actiebeschrijving: new Set<string>(),
 })
 const allTabs: Tab[] = ['quiz', 'cloze', 'oefensessie', 'taaleilanden', 'artikelen', 'luisteren']
 
@@ -32,6 +32,7 @@ describe('chatGptGoalsFor', () => {
     expect(chatGptGoalsFor(dates, '2026-11-10')).toEqual([
       { type: 'schrijven', label: 'Schrijfoefening in ChatGPT', done: false },
       { type: 'voorzetsels', label: 'Voorzetseloefening in ChatGPT', done: true },
+      { type: 'actiebeschrijving', label: 'Actiebeschrijvingsoefening in ChatGPT', done: false },
     ])
   })
 })
