@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useLanguageIslands } from '../hooks/useLanguageIslands'
-import { openChatGptInBackground } from '../lib/chatgpt'
+import { openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
 
 vi.mock('../lib/chatgpt', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/chatgpt')>()),
   openChatGptInBackground: vi.fn(),
+  openChatGptWithPromptAsync: vi.fn(),
 }))
 
 const ok = (data: unknown) => ({ ok: true, json: () => Promise.resolve(data) } as Response)
@@ -68,6 +69,19 @@ describe('useLanguageIslands', () => {
     expect(prompt).toContain('"See you later"')
     expect(prompt).toContain('- Tot straks.')
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('quizWithChatGptAsync sends only the islands that have options', async () => {
+    const empty = { ...island, id: 'i2', english: 'No options yet', options: [] }
+    global.fetch = vi.fn().mockResolvedValue(ok({ islands: [island, empty] }))
+    const { result } = renderHook(() => useLanguageIslands())
+    await act(async () => { result.current.loadIslands() })
+
+    await result.current.quizWithChatGptAsync()
+
+    const prompt = vi.mocked(openChatGptWithPromptAsync).mock.calls[0][0]
+    expect(prompt).toContain('"See you later"')
+    expect(prompt).not.toContain('No options yet')
   })
 
   it('addIslandAsync shows the server error and returns false on failure', async () => {

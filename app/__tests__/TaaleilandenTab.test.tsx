@@ -13,6 +13,7 @@ function renderTab(islands = [island]) {
     loadIslands: vi.fn(),
     addIslandAsync: vi.fn(),
     askChatGpt: vi.fn(),
+    quizWithChatGptAsync: vi.fn().mockResolvedValue('url'),
     setEnglishAsync: vi.fn().mockResolvedValue([]),
     setOptionsAsync: vi.fn().mockResolvedValue([]),
     addOptionAsync: vi.fn(),
@@ -32,6 +33,16 @@ function englishSection() {
 }
 
 describe('TaaleilandenTab', () => {
+  it('opens the ChatGPT quiz and shows a paste hint when the prompt went to the clipboard', async () => {
+    const props = renderTab()
+    props.quizWithChatGptAsync.mockResolvedValue('clipboard')
+
+    fireEvent.click(screen.getByText('Overhoren met ChatGPT'))
+
+    expect(props.quizWithChatGptAsync).toHaveBeenCalled()
+    expect(await screen.findByText('Prompt gekopieerd, plak met ⌘V')).toBeTruthy()
+  })
+
   it('saves an edited English phrase on Enter', async () => {
     const props = renderTab()
 

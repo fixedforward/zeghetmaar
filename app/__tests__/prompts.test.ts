@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { practiceScenarioPrompt, evaluateAnswerPrompt, explainPhrasePrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, checkAnswerPrompt, translateWordPrompt, generateExamplePrompt, languageIslandPrompt } from '../lib/prompts'
+import { practiceScenarioPrompt, evaluateAnswerPrompt, explainPhrasePrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, checkAnswerPrompt, translateWordPrompt, generateExamplePrompt, languageIslandPrompt, languageIslandsQuizPrompt } from '../lib/prompts'
 import type { WordEntry } from '../types'
 
 const basePhrase: WordEntry = {
@@ -167,5 +167,16 @@ describe('languageIslandPrompt', () => {
 
     expect(prompt).toContain('Deze opties heb ik al:\n- Tot straks.\n- Tot zo.')
     expect(prompt).toContain('andere opties dan deze')
+  })
+})
+
+describe('languageIslandsQuizPrompt', () => {
+  it('sends the islands as JSON and asks a question per phrase with the English as hint', () => {
+    const prompt = languageIslandsQuizPrompt([{ english: 'See you later', options: ['Tot straks.'] }])
+
+    expect(prompt).toContain('"english": "See you later"')
+    expect(prompt).toContain('"Tot straks."')
+    expect(prompt).toContain('voor elke frase')
+    expect(prompt).toContain('hint de Engelse frase')
   })
 })

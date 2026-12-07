@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react'
 import type { LanguageIsland } from '../types'
-import { buildChatGptLanguageIslandUrl, openChatGptInBackground } from '../lib/chatgpt'
+import { buildChatGptLanguageIslandUrl, openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
+import { languageIslandsQuizPrompt } from '../lib/prompts'
 import { mergeIslandOptions } from '../lib/languageIslands'
 
 const ISLANDS_URL = '/api/language-islands'
@@ -60,6 +61,10 @@ export function useLanguageIslands() {
 
   const askChatGpt = (island: LanguageIsland) => openChatGptInBackground(buildChatGptLanguageIslandUrl(island))
 
+  // Only islands with options have an answer ChatGPT can check against.
+  const quizWithChatGptAsync = () =>
+    openChatGptWithPromptAsync(languageIslandsQuizPrompt(islands.filter(i => i.options.length > 0)))
+
   const setEnglishAsync = (id: string, english: string) =>
     saveAsync('PUT', { id, english }, 'Kon frase niet opslaan.')
 
@@ -75,7 +80,7 @@ export function useLanguageIslands() {
   const deleteIslandAsync = (id: string) => saveAsync('DELETE', { id }, 'Kon taaleiland niet verwijderen.')
 
   return {
-    islands, loading, saving, error, loadIslands, addIslandAsync, askChatGpt,
+    islands, loading, saving, error, loadIslands, addIslandAsync, askChatGpt, quizWithChatGptAsync,
     setEnglishAsync, setOptionsAsync, addOptionAsync, deleteOptionAsync, deleteIslandAsync,
   }
 }
