@@ -133,17 +133,13 @@ export function languageIslandPrompt(english: string, options: string[]): string
   ].filter(Boolean).join('\n')
 }
 
-export function languageIslandsQuizPrompt(islands: { english: string; options: string[] }[]): string {
-  const json = JSON.stringify(islands.map(({ english, options }) => ({ english, options })), null, 2)
+export function languageIslandsQuizPrompt(jsonUrl: string): string {
   return [
-    'Ik leer Nederlands. Hieronder staan mijn taaleilanden als JSON: per frase wat ik wil zeggen in het Engels ("english") en mijn Nederlandse manieren om het te zeggen ("options").',
+    `Ik leer Nederlands. In dit JSON-bestand staan mijn taaleilanden onder de sleutel "languageIslands": ${jsonUrl}`,
+    'Gebruik alleen "languageIslands" en sla frases zonder "options" over. Per frase staat erin wat ik wil zeggen in het Engels ("english") en mijn Nederlandse manieren om het te zeggen ("options").',
     'Overhoor me: stel me voor elke frase, één voor één en in willekeurige volgorde, een korte vraag of situatie in het Nederlands die ik met die frase moet beantwoorden.',
     'Zet onder elke vraag als hint de Engelse frase ("english"), maar niet de Nederlandse opties.',
     'Wacht na elke vraag op mijn antwoord. Zeg dan of het goed is en natuurlijk klinkt, noem de opties uit de JSON en verbeter mijn Nederlands waar nodig. Ga daarna door met de volgende vraag.',
     'Begin meteen met de eerste vraag.',
-    '',
-    '```json',
-    json,
-    '```',
   ].join('\n')
 }

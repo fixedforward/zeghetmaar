@@ -90,7 +90,6 @@ export function TaaleilandenTab({ isLoggedIn, tracker, ...islands }: Props) {
   const [english, setEnglish] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [quizCopied, setQuizCopied] = useState(false)
   const practice = useIslandPractice(tracker.onCheckIn)
   const { loadIslands } = islands
 
@@ -111,10 +110,6 @@ export function TaaleilandenTab({ isLoggedIn, tracker, ...islands }: Props) {
 
   if (practice.active) {
     return <IslandPractice practice={practice} onRestart={() => practice.start(islands.islands)} />
-  }
-
-  const quizWithChatGpt = async () => {
-    setQuizCopied(await islands.quizWithChatGptAsync() === 'clipboard')
   }
 
   const add = async () => {
@@ -167,12 +162,11 @@ export function TaaleilandenTab({ isLoggedIn, tracker, ...islands }: Props) {
             </select>
           </label>
           <button
-            onClick={quizWithChatGpt}
+            onClick={islands.quizWithChatGpt}
             className="px-3 py-1.5 text-sm rounded bg-blue-500 text-white hover:bg-blue-600"
           >
             Overhoren met ChatGPT
           </button>
-          {quizCopied && <span className="text-xs text-gray-500">Prompt gekopieerd, plak met ⌘V</span>}
         </div>
       )}
       {islands.islands.length > 0 && (

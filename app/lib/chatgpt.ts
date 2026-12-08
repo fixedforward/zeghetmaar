@@ -1,4 +1,4 @@
-import { explainPhrasePrompt, checkAnswerPrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, languageIslandPrompt } from './prompts'
+import { explainPhrasePrompt, checkAnswerPrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, languageIslandPrompt, languageIslandsQuizPrompt } from './prompts'
 import type { LanguageIsland } from '../types'
 import { openPopupWindow } from './popup'
 
@@ -27,6 +27,10 @@ export function buildChatGptCheckAnswerUrl(phrase: string, situation: string, an
 
 export function buildChatGptLanguageIslandUrl(island: Pick<LanguageIsland, 'english' | 'options'>): string {
   return `https://chatgpt.com/?q=${encodeURIComponent(languageIslandPrompt(island.english, island.options))}`
+}
+
+export function buildChatGptLanguageIslandsQuizUrl(phraseListFileId: string): string {
+  return `https://chatgpt.com/?q=${encodeURIComponent(languageIslandsQuizPrompt(driveShareUrl(phraseListFileId)))}`
 }
 
 // chatgpt.com blocks being embedded in an iframe (it sends X-Frame-Options / a

@@ -1,12 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useLanguageIslands } from '../hooks/useLanguageIslands'
-import { openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
+import { openChatGptInBackground } from '../lib/chatgpt'
 
 vi.mock('../lib/chatgpt', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/chatgpt')>()),
   openChatGptInBackground: vi.fn(),
-  openChatGptWithPromptAsync: vi.fn(),
 }))
 
 const ok = (data: unknown) => ({ ok: true, json: () => Promise.resolve(data) } as Response)
@@ -71,17 +70,25 @@ describe('useLanguageIslands', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('quizWithChatGptAsync sends only the islands that have options', async () => {
-    const empty = { ...island, id: 'i2', english: 'No options yet', options: [] }
-    global.fetch = vi.fn().mockResolvedValue(ok({ islands: [island, empty] }))
+  it('quizWithChatGpt opens ChatGPT with a link to the phrase-list file instead of the islands', async () => {
+    global.fetch = vi.fn().mockResolvedValue(ok({ islands: [island], fileId: 'file123' }))
     const { result } = renderHook(() => useLanguageIslands())
     await act(async () => { result.current.loadIslands() })
 
-    await result.current.quizWithChatGptAsync()
+    result.current.quizWithChatGpt()
 
-    const prompt = vi.mocked(openChatGptWithPromptAsync).mock.calls[0][0]
-    expect(prompt).toContain('"See you later"')
-    expect(prompt).not.toContain('No options yet')
+    const prompt = new URL(vi.mocked(openChatGptInBackground).mock.calls[0][0]).searchParams.get('q')
+    expect(prompt).toContain('https://drive.google.com/file/d/file123/view?usp=sharing')
+    expect(prompt).not.toContain('See you later')
+  })
+
+  it('quizWithChatGpt does nothing before the islands have loaded', () => {
+    global.fetch = vi.fn()
+    const { result } = renderHook(() => useLanguageIslands())
+
+    result.current.quizWithChatGpt()
+
+    expect(openChatGptInBackground).not.toHaveBeenCalled()
   })
 
   it('addIslandAsync shows the server error and returns false on failure', async () => {

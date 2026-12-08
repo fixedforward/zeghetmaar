@@ -171,11 +171,12 @@ describe('languageIslandPrompt', () => {
 })
 
 describe('languageIslandsQuizPrompt', () => {
-  it('sends the islands as JSON and asks a question per phrase with the English as hint', () => {
-    const prompt = languageIslandsQuizPrompt([{ english: 'See you later', options: ['Tot straks.'] }])
+  it('links to the JSON file and asks a question per phrase with the English as hint', () => {
+    const prompt = languageIslandsQuizPrompt('https://drive.google.com/file/d/abc/view?usp=sharing')
 
-    expect(prompt).toContain('"english": "See you later"')
-    expect(prompt).toContain('"Tot straks."')
+    expect(prompt).toContain('https://drive.google.com/file/d/abc/view?usp=sharing')
+    expect(prompt).toContain('"languageIslands"')
+    expect(prompt).toContain('sla frases zonder "options" over')
     expect(prompt).toContain('voor elke frase')
     expect(prompt).toContain('hint de Engelse frase')
   })

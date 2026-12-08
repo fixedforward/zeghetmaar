@@ -56,8 +56,8 @@ describe('/api/language-islands', () => {
     expect(filesGetMock).not.toHaveBeenCalled()
   })
 
-  it('GET returns the stored islands', async () => {
-    expect(await (await GET()).json()).toEqual({ islands: [island] })
+  it('GET returns the stored islands and the phrase-list file id', async () => {
+    expect(await (await GET()).json()).toEqual({ islands: [island], fileId: 'file123' })
   })
 
   it('POST adds the trimmed phrase first, without options, and keeps the rest of the root', async () => {

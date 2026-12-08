@@ -1,20 +1,25 @@
 import { useState, useCallback } from 'react'
 import type { LanguageIsland } from '../types'
-import { buildChatGptLanguageIslandUrl, openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
-import { languageIslandsQuizPrompt } from '../lib/prompts'
+import { buildChatGptLanguageIslandUrl, buildChatGptLanguageIslandsQuizUrl, openChatGptInBackground } from '../lib/chatgpt'
 import { mergeIslandOptions } from '../lib/languageIslands'
 
 const ISLANDS_URL = '/api/language-islands'
 
-async function requestIslandsAsync(init: RequestInit | undefined, fallbackError: string): Promise<LanguageIsland[]> {
+interface IslandsResponse {
+  islands: LanguageIsland[]
+  fileId?: string
+}
+
+async function requestIslandsAsync(init: RequestInit | undefined, fallbackError: string): Promise<IslandsResponse> {
   const res = await fetch(ISLANDS_URL, init)
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || fallbackError)
-  return data.islands
+  return data
 }
 
 export function useLanguageIslands() {
   const [islands, setIslands] = useState<LanguageIsland[]>([])
+  const [fileId, setFileId] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -26,7 +31,10 @@ export function useLanguageIslands() {
     setLoading(true)
     setError(null)
     requestIslandsAsync(undefined, 'Kon taaleilanden niet laden.')
-      .then(setIslands)
+      .then(data => {
+        setIslands(data.islands)
+        setFileId(data.fileId ?? null)
+      })
       .catch((err: Error) => {
         console.error('[useLanguageIslands]', err.message)
         setError(err.message)
@@ -43,7 +51,7 @@ export function useLanguageIslands() {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      }, fallbackError)
+      }, fallbackError).then(data => data.islands)
       setIslands(saved)
       return saved
     } catch (err) {
@@ -61,9 +69,10 @@ export function useLanguageIslands() {
 
   const askChatGpt = (island: LanguageIsland) => openChatGptInBackground(buildChatGptLanguageIslandUrl(island))
 
-  // Only islands with options have an answer ChatGPT can check against.
-  const quizWithChatGptAsync = () =>
-    openChatGptWithPromptAsync(languageIslandsQuizPrompt(islands.filter(i => i.options.length > 0)))
+  // A link to the phrase-list file instead of the islands themselves, so the prompt stays short.
+  const quizWithChatGpt = () => {
+    if (fileId) openChatGptInBackground(buildChatGptLanguageIslandsQuizUrl(fileId))
+  }
 
   const setEnglishAsync = (id: string, english: string) =>
     saveAsync('PUT', { id, english }, 'Kon frase niet opslaan.')
@@ -80,7 +89,7 @@ export function useLanguageIslands() {
   const deleteIslandAsync = (id: string) => saveAsync('DELETE', { id }, 'Kon taaleiland niet verwijderen.')
 
   return {
-    islands, loading, saving, error, loadIslands, addIslandAsync, askChatGpt, quizWithChatGptAsync,
+    islands, loading, saving, error, loadIslands, addIslandAsync, askChatGpt, quizWithChatGpt,
     setEnglishAsync, setOptionsAsync, addOptionAsync, deleteOptionAsync, deleteIslandAsync,
   }
 }
