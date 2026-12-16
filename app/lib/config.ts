@@ -7,12 +7,17 @@ interface GoogleJsonFile {
   serviceAccount: Record<string, unknown>
 }
 
-interface AppConfig {
+export interface AppConfig {
   aiProviders: {
     openRouterApiKey: string
   }
   database: {
+    provider: 'googleJsonFile' | 'mongodb'
     googleJsonFile: GoogleJsonFile
+    mongodb?: {
+      uri: string
+      dbName: string
+    }
     googleQuizFolder?: {
       folderId: string
     }
@@ -37,6 +42,10 @@ interface AppConfig {
       }
     }
   }
+}
+
+export function validateConfig(raw: Record<string, unknown>): AppConfig {
+  throw new Error('Not implemented')
 }
 
 function loadConfig(): AppConfig {
