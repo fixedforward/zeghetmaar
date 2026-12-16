@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { addNoteAsync, deleteNoteAsync, getNotesAsync, updateNoteAsync, type NoteUpdate } from '@/app/lib/driveStore'
+import { store } from '@/app/lib/store'
+import type { NoteUpdate } from '@/app/lib/store/types'
 import { readJsonBody } from '@/app/lib/requestBody'
 
 const UNAUTHORIZED = { error: 'Login om feature te gebruiken.' }
@@ -13,7 +14,7 @@ export async function GET() {
   if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
 
   try {
-    return NextResponse.json({ notes: await getNotesAsync() })
+    return NextResponse.json({ notes: await store.notes.getAllAsync() })
   } catch (err) {
     console.error('[/api/notes] Failed to read notes:', err)
     return NextResponse.json({ error: 'Kon notities niet laden.' }, { status: 500 })
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
   if (!text) return NextResponse.json(EMPTY_TEXT, { status: 400 })
 
   try {
-    return NextResponse.json({ notes: await addNoteAsync(trimmed(body.title), text) })
+    return NextResponse.json({ notes: await store.notes.addAsync(trimmed(body.title), text) })
   } catch (err) {
     console.error('[/api/notes] Failed to add note:', err)
     return NextResponse.json({ error: 'Kon notitie niet opslaan.' }, { status: 500 })
@@ -53,7 +54,7 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    return NextResponse.json({ notes: await updateNoteAsync(id, update) })
+    return NextResponse.json({ notes: await store.notes.updateAsync(id, update) })
   } catch (err) {
     console.error('[/api/notes] Failed to update note:', err)
     return NextResponse.json({ error: 'Kon notitie niet bijwerken.' }, { status: 500 })
@@ -69,7 +70,7 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 })
 
   try {
-    return NextResponse.json({ notes: await deleteNoteAsync(id) })
+    return NextResponse.json({ notes: await store.notes.deleteAsync(id) })
   } catch (err) {
     console.error('[/api/notes] Failed to delete note:', err)
     return NextResponse.json({ error: 'Kon notitie niet verwijderen.' }, { status: 500 })

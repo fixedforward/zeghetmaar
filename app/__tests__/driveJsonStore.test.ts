@@ -25,7 +25,7 @@ vi.mock('googleapis', () => ({
   },
 }))
 
-import { renameTag, deleteTag, getPracticedDatesAsync, markPracticedDateAsync, unmarkPracticedDateAsync, getAllWords, getMarkedFileIdsAsync, setFileMarkedAsync, getListeningLinksAsync, addListeningLinkAsync, updateListeningLinkAsync, deleteListeningLinkAsync, getHardToHearPhrasesAsync, addHardToHearPhraseAsync, deleteHardToHearPhraseAsync } from '../lib/driveStore'
+import { driveJsonStore } from '../lib/store/driveJsonStore'
 import { listeningVideoKey, normalizeMeanings, toApiEntry } from '../lib/storedData'
 import { encodeYearBitmap } from '../lib/practiceLog'
 import type { Phrase } from '../types'
@@ -70,7 +70,7 @@ describe('getAllWords — meanings migration', () => {
       createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z',
     } as unknown as Partial<Phrase>])
 
-    const [doc] = await getAllWords()
+    const [doc] = await driveJsonStore.phrases.getAllAsync()
 
     expect(doc.meanings).toEqual([{ translation: 'cozy', examples: ['Wat een gezellige avond.'] }])
   })
@@ -85,7 +85,7 @@ describe('getAllWords — meanings migration', () => {
       createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z',
     }])
 
-    const [doc] = await getAllWords()
+    const [doc] = await driveJsonStore.phrases.getAllAsync()
 
     expect(doc.meanings).toEqual(meanings)
   })
@@ -96,7 +96,7 @@ describe('getAllWords — meanings migration', () => {
       createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z',
     }])
 
-    const [doc] = await getAllWords()
+    const [doc] = await driveJsonStore.phrases.getAllAsync()
 
     expect(doc.meanings).toEqual([{ translation: '', examples: [] }])
   })
@@ -110,7 +110,7 @@ describe('picture field', () => {
   it('keeps a stored picture id and passes it to the API entry', async () => {
     mockStoredPhrases([{ ...base, id: '1', word: 'fiets', picture: 'pic1' }])
 
-    const [doc] = await getAllWords()
+    const [doc] = await driveJsonStore.phrases.getAllAsync()
 
     expect(doc.picture).toBe('pic1')
     expect(toApiEntry(doc).picture).toBe('pic1')
@@ -122,7 +122,7 @@ describe('picture field', () => {
       { ...base, id: '2', word: 'b', picture: 42 } as unknown as Partial<Phrase>,
     ])
 
-    const docs = await getAllWords()
+    const docs = await driveJsonStore.phrases.getAllAsync()
 
     expect(docs.map(d => 'picture' in d)).toEqual([false, false])
     expect('picture' in toApiEntry(docs[0])).toBe(false)
@@ -139,8 +139,8 @@ describe('root document shape (phrases + marked file ids)', () => {
   it('reads phrases from a legacy array-shaped root, defaulting preparedQuizFileIds to empty', async () => {
     mockStoredPhrases([{ ...base, id: '1', word: 'a' }])
 
-    const words = await getAllWords()
-    const prepared = await getMarkedFileIdsAsync('quiz')
+    const words = await driveJsonStore.phrases.getAllAsync()
+    const prepared = await driveJsonStore.markedFiles.getIdsAsync('quiz')
 
     expect(words).toHaveLength(1)
     expect(prepared).toEqual([])
@@ -149,8 +149,8 @@ describe('root document shape (phrases + marked file ids)', () => {
   it('reads phrases and preparedQuizFileIds from the current object-shaped root', async () => {
     mockStoredRoot([{ ...base, id: '1', word: 'a' }], ['fileA', 'fileB'])
 
-    const words = await getAllWords()
-    const prepared = await getMarkedFileIdsAsync('quiz')
+    const words = await driveJsonStore.phrases.getAllAsync()
+    const prepared = await driveJsonStore.markedFiles.getIdsAsync('quiz')
 
     expect(words).toHaveLength(1)
     expect(prepared).toEqual(['fileA', 'fileB'])
@@ -159,7 +159,7 @@ describe('root document shape (phrases + marked file ids)', () => {
   it('setFileMarkedAsync adds a file id without touching phrases', async () => {
     mockStoredRoot([{ ...base, id: '1', word: 'a' }], ['fileA'])
 
-    const result = await setFileMarkedAsync('quiz', 'fileB', true)
+    const result = await driveJsonStore.markedFiles.setMarkedAsync('quiz', 'fileB', true)
 
     expect(result).toEqual(['fileA', 'fileB'])
     expect(writtenPreparedQuizFileIds()).toEqual(['fileA', 'fileB'])
@@ -169,7 +169,7 @@ describe('root document shape (phrases + marked file ids)', () => {
   it('setFileMarkedAsync removes a file id', async () => {
     mockStoredRoot([], ['fileA', 'fileB'])
 
-    const result = await setFileMarkedAsync('quiz', 'fileA', false)
+    const result = await driveJsonStore.markedFiles.setMarkedAsync('quiz', 'fileA', false)
 
     expect(result).toEqual(['fileB'])
     expect(writtenPreparedQuizFileIds()).toEqual(['fileB'])
@@ -178,7 +178,7 @@ describe('root document shape (phrases + marked file ids)', () => {
   it('setFileMarkedAsync is idempotent when marking an already-prepared id', async () => {
     mockStoredRoot([], ['fileA'])
 
-    const result = await setFileMarkedAsync('quiz', 'fileA', true)
+    const result = await driveJsonStore.markedFiles.setMarkedAsync('quiz', 'fileA', true)
 
     expect(result).toEqual(['fileA'])
   })
@@ -186,7 +186,7 @@ describe('root document shape (phrases + marked file ids)', () => {
   it('setFileMarkedAsync for articles writes readArticleIds and leaves quiz ids alone', async () => {
     mockStoredRoot([], ['fileA'], ['art1'])
 
-    const result = await setFileMarkedAsync('articles', 'art2', true)
+    const result = await driveJsonStore.markedFiles.setMarkedAsync('articles', 'art2', true)
 
     expect(result).toEqual(['art1', 'art2'])
     expect(writtenRoot()).toMatchObject({ preparedQuizFileIds: ['fileA'], readArticleIds: ['art1', 'art2'] })
@@ -195,13 +195,13 @@ describe('root document shape (phrases + marked file ids)', () => {
   it('getMarkedFileIdsAsync reads readArticleIds, defaulting to empty on a root without them', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], preparedQuizFileIds: ['fileA'] }) })
 
-    expect(await getMarkedFileIdsAsync('articles')).toEqual([])
+    expect(await driveJsonStore.markedFiles.getIdsAsync('articles')).toEqual([])
   })
 
   it('a phrase write (insertWord via renameTag path) preserves the marked file ids', async () => {
     mockStoredRoot([{ ...base, id: '1', word: 'a', tags: ['werk'] }], ['fileA'], ['art1'])
 
-    await renameTag('werk', 'kantoor')
+    await driveJsonStore.phrases.renameTagAsync('werk', 'kantoor')
 
     expect(writtenRoot()).toMatchObject({ preparedQuizFileIds: ['fileA'], readArticleIds: ['art1'] })
     expect(writtenPhrases()[0].tags).toEqual(['kantoor'])
@@ -220,19 +220,19 @@ describe('listening links', () => {
   it('defaults to an empty list on a root without listeningLinks', async () => {
     mockStoredRoot([])
 
-    expect(await getListeningLinksAsync()).toEqual([])
+    expect(await driveJsonStore.listeningLinks.getAllAsync()).toEqual([])
   })
 
   it('drops malformed entries when reading', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], listeningLinks: [link, { id: 'x' }, null] }) })
 
-    expect(await getListeningLinksAsync()).toEqual([link])
+    expect(await driveJsonStore.listeningLinks.getAllAsync()).toEqual([link])
   })
 
   it('addListeningLinkAsync puts the new link first and keeps phrases and marked ids', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [{ ...base, id: '1', word: 'a' }], preparedQuizFileIds: ['fileA'], readArticleIds: [], listeningLinks: [link] }) })
 
-    const result = await addListeningLinkAsync('Podcast', 'https://www.youtube.com/watch?v=b')
+    const result = await driveJsonStore.listeningLinks.addAsync('Podcast', 'https://www.youtube.com/watch?v=b')
 
     expect(result).toHaveLength(2)
     expect(result[0]).toMatchObject({ title: 'Podcast', url: 'https://www.youtube.com/watch?v=b' })
@@ -245,7 +245,7 @@ describe('listening links', () => {
     const other = { ...link, id: 'l2' }
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], listeningLinks: [link, other] }) })
 
-    const result = await updateListeningLinkAsync('l1', { positionSeconds: 1043 })
+    const result = await driveJsonStore.listeningLinks.updateAsync('l1', { positionSeconds: 1043 })
 
     expect(result).toEqual([{ ...link, positionSeconds: 1043 }, other])
     expect(writtenRoot().listeningLinks).toEqual(result)
@@ -254,7 +254,7 @@ describe('listening links', () => {
   it('updateListeningLinkAsync with a null position clears it', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], listeningLinks: [{ ...link, positionSeconds: 1043 }] }) })
 
-    await updateListeningLinkAsync('l1', { positionSeconds: null })
+    await driveJsonStore.listeningLinks.updateAsync('l1', { positionSeconds: null })
 
     expect(writtenRoot().listeningLinks).toEqual([link])
   })
@@ -262,7 +262,7 @@ describe('listening links', () => {
   it('updateListeningLinkAsync does not write when the id is unknown', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], listeningLinks: [link] }) })
 
-    expect(await updateListeningLinkAsync('nope', { positionSeconds: 10 })).toEqual([link])
+    expect(await driveJsonStore.listeningLinks.updateAsync('nope', { positionSeconds: 10 })).toEqual([link])
     expect(filesUpdateMock).not.toHaveBeenCalled()
   })
 
@@ -270,7 +270,7 @@ describe('listening links', () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], listeningLinks: [{ ...link, positionSeconds: 1043 }] }) })
     const phrases = [{ id: 'p1', text: 'gezellig', imported: false }]
 
-    await updateListeningLinkAsync('l1', { phrases })
+    await driveJsonStore.listeningLinks.updateAsync('l1', { phrases })
 
     expect(writtenRoot().listeningLinks).toEqual([{ ...link, positionSeconds: 1043, phrases }])
   })
@@ -280,27 +280,27 @@ describe('listening links', () => {
     const badSeconds = { id: 'p2', text: 'hoi', imported: false, seconds: -1 }
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], listeningLinks: [{ ...link, phrases: [phrase, { id: 'x' }, badSeconds] }] }) })
 
-    expect(await getListeningLinksAsync()).toEqual([{ ...link, phrases: [phrase] }])
+    expect(await driveJsonStore.listeningLinks.getAllAsync()).toEqual([{ ...link, phrases: [phrase] }])
   })
 
   it('deleteListeningLinkAsync removes the link by id', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], listeningLinks: [link] }) })
 
-    expect(await deleteListeningLinkAsync('l1')).toEqual([])
+    expect(await driveJsonStore.listeningLinks.deleteAsync('l1')).toEqual([])
     expect(writtenRoot().listeningLinks).toEqual([])
   })
 
   it('deleteListeningLinkAsync does not write when the id is unknown', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], listeningLinks: [link] }) })
 
-    expect(await deleteListeningLinkAsync('nope')).toEqual([link])
+    expect(await driveJsonStore.listeningLinks.deleteAsync('nope')).toEqual([link])
     expect(filesUpdateMock).not.toHaveBeenCalled()
   })
 
   it('a phrase write preserves the listening links', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [{ ...base, id: '1', word: 'a', tags: ['werk'] }], listeningLinks: [link] }) })
 
-    await renameTag('werk', 'kantoor')
+    await driveJsonStore.phrases.renameTagAsync('werk', 'kantoor')
 
     expect(writtenRoot().listeningLinks).toEqual([link])
   })
@@ -323,8 +323,8 @@ describe('hard-to-hear phrases', () => {
   it('finds a video by its key, whatever its spaces and capitals', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], hardToHearPhrases: { hetjournaal: [phrase] } }) })
 
-    expect(await getHardToHearPhrasesAsync('Het  JOURNAAL')).toEqual([phrase])
-    expect(await getHardToHearPhrasesAsync('Iets anders')).toEqual([])
+    expect(await driveJsonStore.hardToHear.getForVideoAsync('Het  JOURNAAL')).toEqual([phrase])
+    expect(await driveJsonStore.hardToHear.getForVideoAsync('Iets anders')).toEqual([])
   })
 
   it('drops malformed entries when reading', async () => {
@@ -333,14 +333,14 @@ describe('hard-to-hear phrases', () => {
     const { endSeconds: _, ...withoutEnd } = { ...phrase, id: 'h4' }
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], hardToHearPhrases: { a: [phrase, badSeconds, badEnd, withoutEnd, { id: 'x' }], b: 'nope' } }) })
 
-    expect(await getHardToHearPhrasesAsync('a')).toEqual([phrase, withoutEnd])
-    expect(await getHardToHearPhrasesAsync('b')).toEqual([])
+    expect(await driveJsonStore.hardToHear.getForVideoAsync('a')).toEqual([phrase, withoutEnd])
+    expect(await driveJsonStore.hardToHear.getForVideoAsync('b')).toEqual([])
   })
 
   it('addHardToHearPhraseAsync keeps the list in video order and keeps the rest of the root', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [{ ...base, id: '1', word: 'a' }], listeningLinks: [link], hardToHearPhrases: { hetjournaal: [phrase] } }) })
 
-    const result = await addHardToHearPhraseAsync('Het Journaal', 'Eerder in de video.', 3, 4.5)
+    const result = await driveJsonStore.hardToHear.addAsync('Het Journaal', 'Eerder in de video.', 3, 4.5)
 
     expect(result.map(p => p.text)).toEqual(['Eerder in de video.', phrase.text])
     expect(result[0]).toMatchObject({ seconds: 3, endSeconds: 4.5 })
@@ -351,28 +351,28 @@ describe('hard-to-hear phrases', () => {
   it('addHardToHearPhraseAsync does not add the same line twice', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], hardToHearPhrases: { hetjournaal: [phrase] } }) })
 
-    expect(await addHardToHearPhraseAsync('Het Journaal', phrase.text, phrase.seconds, phrase.endSeconds)).toEqual([phrase])
+    expect(await driveJsonStore.hardToHear.addAsync('Het Journaal', phrase.text, phrase.seconds, phrase.endSeconds)).toEqual([phrase])
     expect(filesUpdateMock).not.toHaveBeenCalled()
   })
 
   it('deleteHardToHearPhraseAsync removes the line and drops an emptied video', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], hardToHearPhrases: { hetjournaal: [phrase], ander: [phrase] } }) })
 
-    expect(await deleteHardToHearPhraseAsync('Het Journaal', 'h1')).toEqual([])
+    expect(await driveJsonStore.hardToHear.deleteAsync('Het Journaal', 'h1')).toEqual([])
     expect(writtenRoot().hardToHearPhrases).toEqual({ ander: [phrase] })
   })
 
   it('deleteHardToHearPhraseAsync does not write when the id is unknown', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [], hardToHearPhrases: { hetjournaal: [phrase] } }) })
 
-    expect(await deleteHardToHearPhraseAsync('Het Journaal', 'nope')).toEqual([phrase])
+    expect(await driveJsonStore.hardToHear.deleteAsync('Het Journaal', 'nope')).toEqual([phrase])
     expect(filesUpdateMock).not.toHaveBeenCalled()
   })
 
   it('a phrase write preserves the hard-to-hear lines', async () => {
     filesGetMock.mockResolvedValue({ data: JSON.stringify({ phrases: [{ ...base, id: '1', word: 'a', tags: ['werk'] }], hardToHearPhrases: { hetjournaal: [phrase] } }) })
 
-    await renameTag('werk', 'kantoor')
+    await driveJsonStore.phrases.renameTagAsync('werk', 'kantoor')
 
     expect(writtenRoot().hardToHearPhrases).toEqual({ hetjournaal: [phrase] })
   })
@@ -423,7 +423,7 @@ describe('renameTag', () => {
       { ...base, id: '3', word: 'c', tags: ['reizen'] },
     ])
 
-    const count = await renameTag('werk', 'kantoor')
+    const count = await driveJsonStore.phrases.renameTagAsync('werk', 'kantoor')
 
     expect(count).toBe(2)
     const written = writtenPhrases()
@@ -435,7 +435,7 @@ describe('renameTag', () => {
   it('merges into an existing tag instead of duplicating it', async () => {
     mockStoredPhrases([{ ...base, id: '1', word: 'a', tags: ['werk', 'kantoor'] }])
 
-    await renameTag('werk', 'kantoor')
+    await driveJsonStore.phrases.renameTagAsync('werk', 'kantoor')
 
     expect(writtenPhrases()[0].tags).toEqual(['kantoor'])
   })
@@ -443,7 +443,7 @@ describe('renameTag', () => {
   it('does not write when no phrase has the tag', async () => {
     mockStoredPhrases([{ ...base, id: '1', word: 'a', tags: ['reizen'] }])
 
-    const count = await renameTag('werk', 'kantoor')
+    const count = await driveJsonStore.phrases.renameTagAsync('werk', 'kantoor')
 
     expect(count).toBe(0)
     expect(filesUpdateMock).not.toHaveBeenCalled()
@@ -463,7 +463,7 @@ describe('deleteTag', () => {
       { ...base, id: '2', word: 'b', tags: ['reizen'] },
     ])
 
-    const count = await deleteTag('werk')
+    const count = await driveJsonStore.phrases.deleteTagAsync('werk')
 
     expect(count).toBe(1)
     const written = writtenPhrases()
@@ -474,7 +474,7 @@ describe('deleteTag', () => {
   it('drops the tags field entirely once the last tag is removed', async () => {
     mockStoredPhrases([{ ...base, id: '1', word: 'a', tags: ['werk'] }])
 
-    await deleteTag('werk')
+    await driveJsonStore.phrases.deleteTagAsync('werk')
 
     expect(writtenPhrases()[0].tags).toBeUndefined()
   })
@@ -490,7 +490,7 @@ describe('getPracticedDatesAsync / markPracticedDateAsync', () => {
   it('returns an empty list when there is no practice log yet', async () => {
     filesGetMock.mockResolvedValue({ data: { appProperties: undefined } })
 
-    expect(await getPracticedDatesAsync('oefensessie')).toEqual([])
+    expect(await driveJsonStore.practiceLog.getDatesAsync('oefensessie')).toEqual([])
   })
 
   it('decodes dates from the per-year bitmap appProperties, sorted', async () => {
@@ -503,7 +503,7 @@ describe('getPracticedDatesAsync / markPracticedDateAsync', () => {
       },
     })
 
-    expect(await getPracticedDatesAsync('oefensessie')).toEqual(['2026-01-01', '2026-09-19'])
+    expect(await driveJsonStore.practiceLog.getDatesAsync('oefensessie')).toEqual(['2026-01-01', '2026-09-19'])
   })
 
   it('keeps oefensessie and quiz logs independent', async () => {
@@ -516,8 +516,8 @@ describe('getPracticedDatesAsync / markPracticedDateAsync', () => {
       },
     })
 
-    expect(await getPracticedDatesAsync('oefensessie')).toEqual(['2026-01-01'])
-    expect(await getPracticedDatesAsync('quiz')).toEqual(['2026-09-19'])
+    expect(await driveJsonStore.practiceLog.getDatesAsync('oefensessie')).toEqual(['2026-01-01'])
+    expect(await driveJsonStore.practiceLog.getDatesAsync('quiz')).toEqual(['2026-09-19'])
   })
 
   it('adds a new date to the year bitmap and writes only that property', async () => {
@@ -525,7 +525,7 @@ describe('getPracticedDatesAsync / markPracticedDateAsync', () => {
       .mockResolvedValueOnce({ data: { appProperties: {} } }) // read before write
       .mockResolvedValueOnce({ data: { appProperties: { practice_quiz_2026: encodeYearBitmap([261]) } } }) // read after write, for the return value
 
-    const dates = await markPracticedDateAsync('quiz', '2026-09-19')
+    const dates = await driveJsonStore.practiceLog.markDateAsync('quiz', '2026-09-19')
 
     expect(filesUpdateMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -539,14 +539,14 @@ describe('getPracticedDatesAsync / markPracticedDateAsync', () => {
   it('does not write again when the date is already marked', async () => {
     filesGetMock.mockResolvedValue({ data: { appProperties: { practice_quiz_2026: encodeYearBitmap([261]) } } })
 
-    const dates = await markPracticedDateAsync('quiz', '2026-09-19')
+    const dates = await driveJsonStore.practiceLog.markDateAsync('quiz', '2026-09-19')
 
     expect(filesUpdateMock).not.toHaveBeenCalled()
     expect(dates).toEqual(['2026-09-19'])
   })
 
   it('rejects a malformed date', async () => {
-    await expect(markPracticedDateAsync('quiz', '19-09-2026')).rejects.toThrow()
+    await expect(driveJsonStore.practiceLog.markDateAsync('quiz', '19-09-2026')).rejects.toThrow()
   })
 })
 
@@ -562,7 +562,7 @@ describe('unmarkPracticedDateAsync', () => {
       .mockResolvedValueOnce({ data: { appProperties: { practice_quiz_2026: encodeYearBitmap([0, 261]) } } }) // read before write
       .mockResolvedValueOnce({ data: { appProperties: { practice_quiz_2026: encodeYearBitmap([0]) } } }) // read after write
 
-    const dates = await unmarkPracticedDateAsync('quiz', '2026-09-19')
+    const dates = await driveJsonStore.practiceLog.unmarkDateAsync('quiz', '2026-09-19')
 
     expect(filesUpdateMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -576,7 +576,7 @@ describe('unmarkPracticedDateAsync', () => {
   it('does not write when the date is not marked', async () => {
     filesGetMock.mockResolvedValue({ data: { appProperties: { practice_quiz_2026: encodeYearBitmap([0]) } } })
 
-    await unmarkPracticedDateAsync('quiz', '2026-09-19')
+    await driveJsonStore.practiceLog.unmarkDateAsync('quiz', '2026-09-19')
 
     expect(filesUpdateMock).not.toHaveBeenCalled()
   })
@@ -584,13 +584,13 @@ describe('unmarkPracticedDateAsync', () => {
   it('does not write when there is no log for that year at all', async () => {
     filesGetMock.mockResolvedValue({ data: { appProperties: {} } })
 
-    const dates = await unmarkPracticedDateAsync('quiz', '2026-09-19')
+    const dates = await driveJsonStore.practiceLog.unmarkDateAsync('quiz', '2026-09-19')
 
     expect(filesUpdateMock).not.toHaveBeenCalled()
     expect(dates).toEqual([])
   })
 
   it('rejects a malformed date', async () => {
-    await expect(unmarkPracticedDateAsync('quiz', '19-09-2026')).rejects.toThrow()
+    await expect(driveJsonStore.practiceLog.unmarkDateAsync('quiz', '19-09-2026')).rejects.toThrow()
   })
 })

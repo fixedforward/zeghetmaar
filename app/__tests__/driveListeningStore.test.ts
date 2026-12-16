@@ -7,8 +7,8 @@ const allHardToHearMock = vi.fn()
 vi.mock('../lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock } }),
 }))
-vi.mock('../lib/driveStore', () => ({
-  getAllHardToHearPhrasesAsync: () => allHardToHearMock(),
+vi.mock('../lib/store', () => ({
+  store: { hardToHear: { getAllByVideoAsync: () => allHardToHearMock() } },
 }))
 
 vi.mock('../lib/config', () => ({ config: { database: { googleListeningFolder: { folderId: 'root1' } } } }))

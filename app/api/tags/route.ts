@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { renameTag, deleteTag } from '@/app/lib/driveStore'
+import { store } from '@/app/lib/store'
 
 export async function PUT(req: NextRequest) {
   const session = await auth()
@@ -21,7 +21,7 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    const updated = await renameTag(body.oldTag, body.newTag)
+    const updated = await store.phrases.renameTagAsync(body.oldTag, body.newTag)
     return NextResponse.json({ ok: true, updated })
   } catch (err) {
     console.error('[/api/tags] Failed to rename tag:', err)
@@ -45,7 +45,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
-    const updated = await deleteTag(body.tag)
+    const updated = await store.phrases.deleteTagAsync(body.tag)
     return NextResponse.json({ ok: true, updated })
   } catch (err) {
     console.error('[/api/tags] Failed to delete tag:', err)

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { getMarkedFileIdsAsync, setFileMarkedAsync } from '@/app/lib/driveStore'
+import { store } from '@/app/lib/store'
 import { isMarkedFileKind } from '@/app/lib/storedData'
 
 type Context = { params: Promise<{ kind: string }> }
@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: Context) {
   if (!isMarkedFileKind(kind)) return NextResponse.json({ error: 'Unknown marked-file kind.' }, { status: 400 })
 
   try {
-    const fileIds = await getMarkedFileIdsAsync(kind)
+    const fileIds = await store.markedFiles.getIdsAsync(kind)
     return NextResponse.json({ fileIds })
   } catch (err) {
     console.error(`[/api/marked-files/${kind}] Failed to read marked files:`, err)
@@ -42,7 +42,7 @@ async function setMarkedAsync(req: NextRequest, { params }: Context, marked: boo
   if (!fileId) return NextResponse.json({ error: 'fileId is required.' }, { status: 400 })
 
   try {
-    const fileIds = await setFileMarkedAsync(kind, fileId, marked)
+    const fileIds = await store.markedFiles.setMarkedAsync(kind, fileId, marked)
     return NextResponse.json({ fileIds })
   } catch (err) {
     console.error(`[/api/marked-files/${kind}] Failed to ${marked ? 'mark' : 'unmark'} file:`, err)

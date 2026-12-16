@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { getPracticedDatesAsync, markPracticedDateAsync, unmarkPracticedDateAsync } from '@/app/lib/driveStore'
+import { store } from '@/app/lib/store'
 import { isValidIsoDate, isPracticeLogType } from '@/app/lib/practiceLog'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ type: string }> }) {
@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ typ
   }
 
   try {
-    const dates = await getPracticedDatesAsync(type)
+    const dates = await store.practiceLog.getDatesAsync(type)
     return NextResponse.json({ dates })
   } catch (err) {
     console.error('[/api/practice-log] Failed to read practice log:', err)
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ typ
   }
 
   try {
-    const dates = await markPracticedDateAsync(type, body.date)
+    const dates = await store.practiceLog.markDateAsync(type, body.date)
     return NextResponse.json({ dates })
   } catch (err) {
     console.error('[/api/practice-log] Failed to mark practiced date:', err)
@@ -71,7 +71,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ t
   }
 
   try {
-    const dates = await unmarkPracticedDateAsync(type, body.date)
+    const dates = await store.practiceLog.unmarkDateAsync(type, body.date)
     return NextResponse.json({ dates })
   } catch (err) {
     console.error('[/api/practice-log] Failed to unmark practiced date:', err)

@@ -10,10 +10,8 @@ const { authMock, getMock, addMock, deleteMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/auth', () => ({ auth: authMock }))
-vi.mock('@/app/lib/driveStore', () => ({
-  getHardToHearPhrasesAsync: getMock,
-  addHardToHearPhraseAsync: addMock,
-  deleteHardToHearPhraseAsync: deleteMock,
+vi.mock('@/app/lib/store', () => ({
+  store: { hardToHear: { getForVideoAsync: getMock, addAsync: addMock, deleteAsync: deleteMock } },
 }))
 
 import { GET, POST, DELETE } from '../api/luisteren/hard-to-hear/route'

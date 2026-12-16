@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto'
 import { Readable } from 'stream'
-import { config } from './config'
-import { getDriveClient } from './driveClient'
-import { isListeningPhrase, listeningVideoKey, normalizeTags, normalizeWord, type MarkedFileKind } from './storedData'
-import type { Phrase, Meaning, ListeningLink, ListeningPhrase, HardToHearPhrase, LanguageIsland, UsefulLink, Note } from '../types'
+import { config } from '../config'
+import { getDriveClient } from '../driveClient'
+import { isListeningPhrase, listeningVideoKey, normalizeTags, normalizeWord, type MarkedFileKind } from '../storedData'
+import type { Phrase, Meaning, ListeningLink, HardToHearPhrase, LanguageIsland, UsefulLink, Note } from '../../types'
+import type { AppStore, LanguageIslandUpdate, ListeningLinkUpdate, NoteUpdate, UsefulLinkUpdate } from './types'
 import {
   isValidIsoDate,
   isoDateToYearDay,
@@ -13,7 +14,7 @@ import {
   propertyKeyForYear,
   yearFromPropertyKey,
   type PracticeLogType,
-} from './practiceLog'
+} from '../practiceLog'
 
 // ---------------------------------------------------------------------------
 // Config
@@ -229,18 +230,14 @@ async function readAll(): Promise<Phrase[]> {
 // ---------------------------------------------------------------------------
 // CRUD
 // ---------------------------------------------------------------------------
-export async function getAllWords(): Promise<Phrase[]> {
+async function getAllPhrasesAsync(): Promise<Phrase[]> {
   const all = await readAll()
   return all.sort(
     (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
   )
 }
 
-export async function findById(id: string): Promise<Phrase | null> {
-  return (await readAll()).find((d) => d.id === id) ?? null
-}
-
-export async function findByNormalizedWord(
+async function findPhraseByNormalizedWordAsync(
   nw: string,
   excludeId?: string
 ): Promise<Phrase | null> {
@@ -249,7 +246,7 @@ export async function findByNormalizedWord(
   ) ?? null
 }
 
-export async function insertWord(
+async function insertPhraseAsync(
   doc: Omit<Phrase, 'id'>
 ): Promise<Phrase> {
   const root = await driveReadRoot()
@@ -259,7 +256,7 @@ export async function insertWord(
   return newDoc
 }
 
-export async function updateWord(
+async function updatePhraseAsync(
   id: string,
   update: Partial<Omit<Phrase, 'id'>>
 ): Promise<Phrase | null> {
@@ -271,7 +268,7 @@ export async function updateWord(
   return root.phrases[idx]
 }
 
-export async function deleteWord(id: string): Promise<Phrase | null> {
+async function deletePhraseAsync(id: string): Promise<Phrase | null> {
   const root = await driveReadRoot()
   const idx = root.phrases.findIndex((d) => d.id === id)
   if (idx === -1) return null
@@ -283,7 +280,7 @@ export async function deleteWord(id: string): Promise<Phrase | null> {
 // ---------------------------------------------------------------------------
 // Tag management — bulk operations across all phrases
 // ---------------------------------------------------------------------------
-export async function renameTag(oldTag: string, newTag: string): Promise<number> {
+async function renameTagAsync(oldTag: string, newTag: string): Promise<number> {
   const root = await driveReadRoot()
   const trimmedNew = newTag.trim()
   const oldKey = oldTag.trim().toLowerCase()
@@ -308,7 +305,7 @@ export async function renameTag(oldTag: string, newTag: string): Promise<number>
 // day-of-year bitmap), since a service account has no storage quota to
 // create a separate file for this.
 // ---------------------------------------------------------------------------
-export async function getPracticedDatesAsync(logType: PracticeLogType): Promise<string[]> {
+async function getPracticedDatesAsync(logType: PracticeLogType): Promise<string[]> {
   const drive = getDriveClient()
   const res = await drive.files.get({ fileId: FILE_ID, fields: 'appProperties' })
   const props = res.data.appProperties ?? {}
@@ -322,7 +319,7 @@ export async function getPracticedDatesAsync(logType: PracticeLogType): Promise<
   return dates.sort()
 }
 
-export async function markPracticedDateAsync(logType: PracticeLogType, date: string): Promise<string[]> {
+async function markPracticedDateAsync(logType: PracticeLogType, date: string): Promise<string[]> {
   if (!isValidIsoDate(date)) throw new Error('date must be in YYYY-MM-DD format.')
 
   const { year, day } = isoDateToYearDay(date)
@@ -344,7 +341,7 @@ export async function markPracticedDateAsync(logType: PracticeLogType, date: str
   return getPracticedDatesAsync(logType)
 }
 
-export async function unmarkPracticedDateAsync(logType: PracticeLogType, date: string): Promise<string[]> {
+async function unmarkPracticedDateAsync(logType: PracticeLogType, date: string): Promise<string[]> {
   if (!isValidIsoDate(date)) throw new Error('date must be in YYYY-MM-DD format.')
 
   const { year, day } = isoDateToYearDay(date)
@@ -368,7 +365,7 @@ export async function unmarkPracticedDateAsync(logType: PracticeLogType, date: s
   return getPracticedDatesAsync(logType)
 }
 
-export async function deleteTag(tag: string): Promise<number> {
+async function deleteTagAsync(tag: string): Promise<number> {
   const root = await driveReadRoot()
   const key = tag.trim().toLowerCase()
   const now = new Date().toISOString()
@@ -397,11 +394,11 @@ const MARKED_FILE_FIELDS = {
   articles: 'readArticleIds',
 } as const satisfies Record<MarkedFileKind, keyof StoredRoot>
 
-export async function getMarkedFileIdsAsync(kind: MarkedFileKind): Promise<string[]> {
+async function getMarkedFileIdsAsync(kind: MarkedFileKind): Promise<string[]> {
   return (await driveReadRoot())[MARKED_FILE_FIELDS[kind]]
 }
 
-export async function setFileMarkedAsync(kind: MarkedFileKind, fileId: string, marked: boolean): Promise<string[]> {
+async function setFileMarkedAsync(kind: MarkedFileKind, fileId: string, marked: boolean): Promise<string[]> {
   const root = await driveReadRoot()
   const field = MARKED_FILE_FIELDS[kind]
   const set = new Set(root[field])
@@ -419,11 +416,11 @@ export async function setFileMarkedAsync(kind: MarkedFileKind, fileId: string, m
 // Luisteren links — YouTube links stored on the same root (see StoredRoot),
 // newest first.
 // ---------------------------------------------------------------------------
-export async function getListeningLinksAsync(): Promise<ListeningLink[]> {
+async function getListeningLinksAsync(): Promise<ListeningLink[]> {
   return (await driveReadRoot()).listeningLinks
 }
 
-export async function addListeningLinkAsync(title: string, url: string): Promise<ListeningLink[]> {
+async function addListeningLinkAsync(title: string, url: string): Promise<ListeningLink[]> {
   const root = await driveReadRoot()
   const link: ListeningLink = { id: randomUUID(), title, url, createdAt: new Date().toISOString() }
   const listeningLinks = [link, ...root.listeningLinks]
@@ -431,14 +428,9 @@ export async function addListeningLinkAsync(title: string, url: string): Promise
   return listeningLinks
 }
 
-export interface ListeningLinkUpdate {
-  positionSeconds?: number | null
-  phrases?: ListeningPhrase[]
-}
-
 // Only the fields present in the update change. A null position clears it;
 // JSON.stringify drops the undefined field on write.
-export async function updateListeningLinkAsync(id: string, update: ListeningLinkUpdate): Promise<ListeningLink[]> {
+async function updateListeningLinkAsync(id: string, update: ListeningLinkUpdate): Promise<ListeningLink[]> {
   const root = await driveReadRoot()
   if (!root.listeningLinks.some(l => l.id === id)) return root.listeningLinks
   const listeningLinks = root.listeningLinks.map(l => {
@@ -452,7 +444,7 @@ export async function updateListeningLinkAsync(id: string, update: ListeningLink
   return listeningLinks
 }
 
-export async function deleteListeningLinkAsync(id: string): Promise<ListeningLink[]> {
+async function deleteListeningLinkAsync(id: string): Promise<ListeningLink[]> {
   const root = await driveReadRoot()
   const listeningLinks = root.listeningLinks.filter(l => l.id !== id)
   if (listeningLinks.length !== root.listeningLinks.length) await driveWriteRoot({ ...root, listeningLinks })
@@ -463,16 +455,16 @@ export async function deleteListeningLinkAsync(id: string): Promise<ListeningLin
 // Hard-to-hear subtitle lines per Drive video (see StoredRoot), in video order.
 // ---------------------------------------------------------------------------
 
-export async function getAllHardToHearPhrasesAsync(): Promise<Record<string, HardToHearPhrase[]>> {
+async function getAllHardToHearPhrasesAsync(): Promise<Record<string, HardToHearPhrase[]>> {
   return (await driveReadRoot()).hardToHearPhrases
 }
 
-export async function getHardToHearPhrasesAsync(videoName: string): Promise<HardToHearPhrase[]> {
+async function getHardToHearPhrasesAsync(videoName: string): Promise<HardToHearPhrase[]> {
   return (await driveReadRoot()).hardToHearPhrases[listeningVideoKey(videoName)] ?? []
 }
 
 // Adding a line that's already in the list (same text and start) changes nothing.
-export async function addHardToHearPhraseAsync(videoName: string, text: string, seconds: number, endSeconds?: number): Promise<HardToHearPhrase[]> {
+async function addHardToHearPhraseAsync(videoName: string, text: string, seconds: number, endSeconds?: number): Promise<HardToHearPhrase[]> {
   const root = await driveReadRoot()
   const key = listeningVideoKey(videoName)
   const current = root.hardToHearPhrases[key] ?? []
@@ -483,7 +475,7 @@ export async function addHardToHearPhraseAsync(videoName: string, text: string, 
   return phrases
 }
 
-export async function deleteHardToHearPhraseAsync(videoName: string, id: string): Promise<HardToHearPhrase[]> {
+async function deleteHardToHearPhraseAsync(videoName: string, id: string): Promise<HardToHearPhrase[]> {
   const root = await driveReadRoot()
   const key = listeningVideoKey(videoName)
   const current = root.hardToHearPhrases[key] ?? []
@@ -500,11 +492,11 @@ export async function deleteHardToHearPhraseAsync(videoName: string, id: string)
 // Taaleilanden — my most-used English phrases with Dutch ways to say them,
 // stored on the same root (see StoredRoot), newest first.
 // ---------------------------------------------------------------------------
-export async function getLanguageIslandsAsync(): Promise<LanguageIsland[]> {
+async function getLanguageIslandsAsync(): Promise<LanguageIsland[]> {
   return (await driveReadRoot()).languageIslands
 }
 
-export async function addLanguageIslandAsync(english: string): Promise<LanguageIsland[]> {
+async function addLanguageIslandAsync(english: string): Promise<LanguageIsland[]> {
   const root = await driveReadRoot()
   const island: LanguageIsland = { id: randomUUID(), english, options: [], createdAt: new Date().toISOString() }
   const languageIslands = [island, ...root.languageIslands]
@@ -512,12 +504,7 @@ export async function addLanguageIslandAsync(english: string): Promise<LanguageI
   return languageIslands
 }
 
-export interface LanguageIslandUpdate {
-  english?: string
-  options?: string[]
-}
-
-export async function updateLanguageIslandAsync(id: string, update: LanguageIslandUpdate): Promise<LanguageIsland[]> {
+async function updateLanguageIslandAsync(id: string, update: LanguageIslandUpdate): Promise<LanguageIsland[]> {
   const root = await driveReadRoot()
   if (!root.languageIslands.some(i => i.id === id)) return root.languageIslands
   const languageIslands = root.languageIslands.map(i => i.id === id ? { ...i, ...update } : i)
@@ -525,7 +512,7 @@ export async function updateLanguageIslandAsync(id: string, update: LanguageIsla
   return languageIslands
 }
 
-export async function deleteLanguageIslandAsync(id: string): Promise<LanguageIsland[]> {
+async function deleteLanguageIslandAsync(id: string): Promise<LanguageIsland[]> {
   const root = await driveReadRoot()
   const languageIslands = root.languageIslands.filter(i => i.id !== id)
   if (languageIslands.length !== root.languageIslands.length) await driveWriteRoot({ ...root, languageIslands })
@@ -536,11 +523,11 @@ export async function deleteLanguageIslandAsync(id: string): Promise<LanguageIsl
 // Handige links — links I keep at hand, stored on the same root (see StoredRoot),
 // in the order I added them.
 // ---------------------------------------------------------------------------
-export async function getUsefulLinksAsync(): Promise<UsefulLink[]> {
+async function getUsefulLinksAsync(): Promise<UsefulLink[]> {
   return (await driveReadRoot()).usefulLinks
 }
 
-export async function addUsefulLinkAsync(title: string, url: string): Promise<UsefulLink[]> {
+async function addUsefulLinkAsync(title: string, url: string): Promise<UsefulLink[]> {
   const root = await driveReadRoot()
   const link: UsefulLink = { id: randomUUID(), title, url, createdAt: new Date().toISOString() }
   const usefulLinks = [...root.usefulLinks, link]
@@ -548,12 +535,7 @@ export async function addUsefulLinkAsync(title: string, url: string): Promise<Us
   return usefulLinks
 }
 
-export interface UsefulLinkUpdate {
-  title?: string
-  url?: string
-}
-
-export async function updateUsefulLinkAsync(id: string, update: UsefulLinkUpdate): Promise<UsefulLink[]> {
+async function updateUsefulLinkAsync(id: string, update: UsefulLinkUpdate): Promise<UsefulLink[]> {
   const root = await driveReadRoot()
   if (!root.usefulLinks.some(l => l.id === id)) return root.usefulLinks
   const usefulLinks = root.usefulLinks.map(l => l.id === id ? { ...l, ...update } : l)
@@ -561,7 +543,7 @@ export async function updateUsefulLinkAsync(id: string, update: UsefulLinkUpdate
   return usefulLinks
 }
 
-export async function deleteUsefulLinkAsync(id: string): Promise<UsefulLink[]> {
+async function deleteUsefulLinkAsync(id: string): Promise<UsefulLink[]> {
   const root = await driveReadRoot()
   const usefulLinks = root.usefulLinks.filter(l => l.id !== id)
   if (usefulLinks.length !== root.usefulLinks.length) await driveWriteRoot({ ...root, usefulLinks })
@@ -571,11 +553,11 @@ export async function deleteUsefulLinkAsync(id: string): Promise<UsefulLink[]> {
 // ---------------------------------------------------------------------------
 // Notities — my personal notes, stored on the same root (see StoredRoot), newest first.
 // ---------------------------------------------------------------------------
-export async function getNotesAsync(): Promise<Note[]> {
+async function getNotesAsync(): Promise<Note[]> {
   return (await driveReadRoot()).notes
 }
 
-export async function addNoteAsync(title: string, text: string): Promise<Note[]> {
+async function addNoteAsync(title: string, text: string): Promise<Note[]> {
   const root = await driveReadRoot()
   const now = new Date().toISOString()
   const notes = [{ id: randomUUID(), title, text, createdAt: now, updatedAt: now }, ...root.notes]
@@ -583,12 +565,7 @@ export async function addNoteAsync(title: string, text: string): Promise<Note[]>
   return notes
 }
 
-export interface NoteUpdate {
-  title?: string
-  text?: string
-}
-
-export async function updateNoteAsync(id: string, update: NoteUpdate): Promise<Note[]> {
+async function updateNoteAsync(id: string, update: NoteUpdate): Promise<Note[]> {
   const root = await driveReadRoot()
   if (!root.notes.some(n => n.id === id)) return root.notes
   const updatedAt = new Date().toISOString()
@@ -597,9 +574,60 @@ export async function updateNoteAsync(id: string, update: NoteUpdate): Promise<N
   return notes
 }
 
-export async function deleteNoteAsync(id: string): Promise<Note[]> {
+async function deleteNoteAsync(id: string): Promise<Note[]> {
   const root = await driveReadRoot()
   const notes = root.notes.filter(n => n.id !== id)
   if (notes.length !== root.notes.length) await driveWriteRoot({ ...root, notes })
   return notes
+}
+
+export const driveJsonStore: AppStore = {
+  phrases: {
+    getAllAsync: getAllPhrasesAsync,
+    findByNormalizedWordAsync: findPhraseByNormalizedWordAsync,
+    insertAsync: insertPhraseAsync,
+    updateAsync: updatePhraseAsync,
+    deleteAsync: deletePhraseAsync,
+    renameTagAsync,
+    deleteTagAsync,
+  },
+  practiceLog: {
+    getDatesAsync: getPracticedDatesAsync,
+    markDateAsync: markPracticedDateAsync,
+    unmarkDateAsync: unmarkPracticedDateAsync,
+  },
+  markedFiles: {
+    getIdsAsync: getMarkedFileIdsAsync,
+    setMarkedAsync: setFileMarkedAsync,
+  },
+  listeningLinks: {
+    getAllAsync: getListeningLinksAsync,
+    addAsync: addListeningLinkAsync,
+    updateAsync: updateListeningLinkAsync,
+    deleteAsync: deleteListeningLinkAsync,
+  },
+  languageIslands: {
+    getAllAsync: getLanguageIslandsAsync,
+    addAsync: addLanguageIslandAsync,
+    updateAsync: updateLanguageIslandAsync,
+    deleteAsync: deleteLanguageIslandAsync,
+  },
+  usefulLinks: {
+    getAllAsync: getUsefulLinksAsync,
+    addAsync: addUsefulLinkAsync,
+    updateAsync: updateUsefulLinkAsync,
+    deleteAsync: deleteUsefulLinkAsync,
+  },
+  notes: {
+    getAllAsync: getNotesAsync,
+    addAsync: addNoteAsync,
+    updateAsync: updateNoteAsync,
+    deleteAsync: deleteNoteAsync,
+  },
+  hardToHear: {
+    getAllByVideoAsync: getAllHardToHearPhrasesAsync,
+    getForVideoAsync: getHardToHearPhrasesAsync,
+    addAsync: addHardToHearPhraseAsync,
+    deleteAsync: deleteHardToHearPhraseAsync,
+  },
 }

@@ -1,19 +1,13 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { auth } from '@/auth'
-import {
-  getAllWords,
-  findByNormalizedWord,
-  insertWord,
-  updateWord,
-  deleteWord,
-} from '@/app/lib/driveStore'
+import { store } from '@/app/lib/store'
 import { isValidObjectId, normalizeMeanings, normalizeTags, normalizeWord, toApiEntry } from '@/app/lib/storedData'
 import { isDriveId } from '@/app/lib/driveArticleStore'
 import { deletePhrasePicturesAsync } from '@/app/lib/drivePictureStore'
 
 export async function GET() {
   try {
-    const docs = await getAllWords()
+    const docs = await store.phrases.getAllAsync()
     return NextResponse.json(docs.map(toApiEntry))
   } catch (err) {
     console.error('[/api/words] Failed to read words:', err)
@@ -58,12 +52,12 @@ export async function POST(req: NextRequest) {
   const now = new Date().toISOString()
 
   try {
-    const conflict = await findByNormalizedWord(nw)
+    const conflict = await store.phrases.findByNormalizedWordAsync(nw)
     if (conflict) {
       return NextResponse.json({ error: 'A word with this name already exists.' }, { status: 409 })
     }
 
-    const inserted = await insertWord({
+    const inserted = await store.phrases.insertAsync({
       word,
       normalizedWord: nw,
       meanings,
@@ -152,7 +146,7 @@ export async function PUT(req: NextRequest) {
   try {
     // Duplicate check: if updating word, ensure no other doc has same normalizedWord
     if (update.normalizedWord) {
-      const conflict = await findByNormalizedWord(
+      const conflict = await store.phrases.findByNormalizedWordAsync(
         update.normalizedWord as string,
         body.id as string
       )
@@ -161,7 +155,7 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    const updated = await updateWord(body.id as string, update)
+    const updated = await store.phrases.updateAsync(body.id as string, update)
     if (!updated) {
       return NextResponse.json({ error: 'Word not found.' }, { status: 404 })
     }
@@ -188,14 +182,14 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
-    const deleted = await deleteWord(body.id)
+    const deleted = await store.phrases.deleteAsync(body.id)
     if (!deleted) {
       return NextResponse.json({ error: 'Word not found.' }, { status: 404 })
     }
     // Runs after the response is sent; a picture that can't be removed is only logged.
     after(async () => {
       try {
-        await deletePhrasePicturesAsync(deleted, await getAllWords())
+        await deletePhrasePicturesAsync(deleted, await store.phrases.getAllAsync())
       } catch (err) {
         console.error('[/api/words] Failed to remove the pictures of a deleted word:', err)
       }
