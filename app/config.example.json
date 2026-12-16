@@ -3,6 +3,12 @@
     "openRouterApiKey": "sk-or-..."
   },
   "database": {
+    "provider": "googleJsonFile",
+    "mongodb": {
+      "_comment": "used when database.provider is \"mongodb\" (the other option is \"googleJsonFile\", the default), and read by scripts/copy-store.ts",
+      "uri": "mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority",
+      "dbName": "zeghetmaar"
+    },
     "googleJsonFile": {
       "enabled": true,
       "googleDriveFileId": "<your-drive-file-id>",

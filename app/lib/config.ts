@@ -45,27 +45,6 @@ export interface AppConfig {
 }
 
 export function validateConfig(raw: Record<string, unknown>): AppConfig {
-  throw new Error('Not implemented')
-}
-
-function loadConfig(): AppConfig {
-  const candidates = [
-    path.join(process.cwd(), 'config.json'),
-    path.join(process.cwd(), 'app', 'config.json'),
-  ]
-  let raw: Record<string, unknown> | undefined
-  for (const candidate of candidates) {
-    try {
-      raw = JSON.parse(readFileSync(candidate, 'utf-8'))
-      break
-    } catch {
-      // try next
-    }
-  }
-  if (!raw) {
-    throw new Error(`config.json not found. Tried: ${candidates.join(', ')}`)
-  }
-
   const missing: string[] = []
 
   const ai = raw.aiProviders as Record<string, unknown> | undefined
@@ -95,11 +74,47 @@ function loadConfig(): AppConfig {
     }
   }
 
+  const provider = db?.provider ?? 'googleJsonFile'
+  if (provider !== 'googleJsonFile' && provider !== 'mongodb') {
+    throw new Error(`database.provider must be "googleJsonFile" or "mongodb", got ${JSON.stringify(provider)}`)
+  }
+
+  const mongo = db?.mongodb as Record<string, unknown> | undefined
+  if (provider === 'mongodb' && !mongo?.uri) missing.push('database.mongodb.uri')
+
   if (missing.length > 0) {
     throw new Error(`config.json is missing required fields: ${missing.join(', ')}`)
   }
 
-  return raw as unknown as AppConfig
+  const database = { ...(db as object), provider } as AppConfig['database']
+  if (mongo?.uri) {
+    database.mongodb = { uri: mongo.uri as string, dbName: (mongo.dbName as string | undefined) || 'zeghetmaar' }
+  } else {
+    delete database.mongodb
+  }
+
+  return { ...raw, database } as unknown as AppConfig
+}
+
+function loadConfig(): AppConfig {
+  const candidates = [
+    path.join(process.cwd(), 'config.json'),
+    path.join(process.cwd(), 'app', 'config.json'),
+  ]
+  let raw: Record<string, unknown> | undefined
+  for (const candidate of candidates) {
+    try {
+      raw = JSON.parse(readFileSync(candidate, 'utf-8'))
+      break
+    } catch {
+      // try next
+    }
+  }
+  if (!raw) {
+    throw new Error(`config.json not found. Tried: ${candidates.join(', ')}`)
+  }
+
+  return validateConfig(raw)
 }
 
 export const config = loadConfig()
