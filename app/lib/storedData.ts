@@ -33,6 +33,16 @@ export function normalizeTags(tags: string[]): string[] {
   return result
 }
 
+export function hasTag(tags: string[] | undefined, tag: string): boolean {
+  const key = tag.trim().toLowerCase()
+  return tags?.some(t => t.toLowerCase() === key) ?? false
+}
+
+export function withoutTag(tags: string[], tag: string): string[] {
+  const key = tag.trim().toLowerCase()
+  return tags.filter(t => t.toLowerCase() !== key)
+}
+
 // Validates/cleans a raw `meanings` payload from a request body: must be a
 // non-empty array of { translation, examples }, each translation non-blank.
 // Returns null if the shape is invalid so the caller can reject the request.

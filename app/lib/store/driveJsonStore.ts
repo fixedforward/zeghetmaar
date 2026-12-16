@@ -2,11 +2,11 @@ import { randomUUID } from 'crypto'
 import { Readable } from 'stream'
 import { config } from '../config'
 import { getDriveClient } from '../driveClient'
-import { isListeningPhrase, listeningVideoKey, normalizeTags, normalizeWord, type MarkedFileKind } from '../storedData'
+import { hasTag, isListeningPhrase, listeningVideoKey, normalizeTags, normalizeWord, withoutTag, type MarkedFileKind } from '../storedData'
 import type { Phrase, Meaning, ListeningLink, HardToHearPhrase, LanguageIsland, UsefulLink, Note } from '../../types'
 import type { AppStore, LanguageIslandUpdate, ListeningLinkUpdate, NoteUpdate, UsefulLinkUpdate } from './types'
 import {
-  isValidIsoDate,
+  assertValidIsoDate,
   isoDateToYearDay,
   yearDayToIsoDate,
   encodeYearBitmap,
@@ -283,15 +283,13 @@ async function deletePhraseAsync(id: string): Promise<Phrase | null> {
 async function renameTagAsync(oldTag: string, newTag: string): Promise<number> {
   const root = await driveReadRoot()
   const trimmedNew = newTag.trim()
-  const oldKey = oldTag.trim().toLowerCase()
   const now = new Date().toISOString()
   let count = 0
 
   const updated = root.phrases.map((doc) => {
-    if (!doc.tags?.some((t) => t.toLowerCase() === oldKey)) return doc
+    if (!doc.tags || !hasTag(doc.tags, oldTag)) return doc
     count++
-    const withoutOld = doc.tags.filter((t) => t.toLowerCase() !== oldKey)
-    return { ...doc, tags: normalizeTags([...withoutOld, trimmedNew]), updatedAt: now }
+    return { ...doc, tags: normalizeTags([...withoutTag(doc.tags, oldTag), trimmedNew]), updatedAt: now }
   })
 
   if (count > 0) await driveWriteRoot({ ...root, phrases: updated })
@@ -320,7 +318,7 @@ async function getPracticedDatesAsync(logType: PracticeLogType): Promise<string[
 }
 
 async function markPracticedDateAsync(logType: PracticeLogType, date: string): Promise<string[]> {
-  if (!isValidIsoDate(date)) throw new Error('date must be in YYYY-MM-DD format.')
+  assertValidIsoDate(date)
 
   const { year, day } = isoDateToYearDay(date)
   const key = propertyKeyForYear(logType, year)
@@ -342,7 +340,7 @@ async function markPracticedDateAsync(logType: PracticeLogType, date: string): P
 }
 
 async function unmarkPracticedDateAsync(logType: PracticeLogType, date: string): Promise<string[]> {
-  if (!isValidIsoDate(date)) throw new Error('date must be in YYYY-MM-DD format.')
+  assertValidIsoDate(date)
 
   const { year, day } = isoDateToYearDay(date)
   const key = propertyKeyForYear(logType, year)
@@ -367,14 +365,13 @@ async function unmarkPracticedDateAsync(logType: PracticeLogType, date: string):
 
 async function deleteTagAsync(tag: string): Promise<number> {
   const root = await driveReadRoot()
-  const key = tag.trim().toLowerCase()
   const now = new Date().toISOString()
   let count = 0
 
   const updated = root.phrases.map((doc) => {
-    if (!doc.tags?.some((t) => t.toLowerCase() === key)) return doc
+    if (!doc.tags || !hasTag(doc.tags, tag)) return doc
     count++
-    const tags = doc.tags.filter((t) => t.toLowerCase() !== key)
+    const tags = withoutTag(doc.tags, tag)
     return { ...doc, tags: tags.length > 0 ? tags : undefined, updatedAt: now }
   })
 
