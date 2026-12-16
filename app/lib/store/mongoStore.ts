@@ -321,6 +321,68 @@ export async function ensureMongoIndexesAsync(db: Db): Promise<void> {
   await db.collection(COLLECTIONS.hardToHearPhrases).createIndex({ videoKey: 1, seconds: 1 })
 }
 
+interface Replacement {
+  filter: Fields
+  replacement: Fields
+}
+
+async function replaceAllAsync(db: Db, name: CollectionName, replacements: Replacement[], highestSeq?: number): Promise<void> {
+  if (replacements.length > 0) {
+    await db.collection(name).bulkWrite(
+      replacements.map(({ filter, replacement }) => ({ replaceOne: { filter, replacement, upsert: true } })),
+    )
+  }
+  if (highestSeq !== undefined && highestSeq > 0) {
+    // Later adds must land after the copied items.
+    await db
+      .collection<{ _id: string; seq: number }>(COLLECTIONS.counters)
+      .updateOne({ _id: name }, { $max: { seq: highestSeq } }, { upsert: true })
+  }
+}
+
+function itemReplacement(item: { id: string }, seq: number, extra: Fields = {}): Replacement {
+  const { id, ...fields } = item
+  return { filter: { _id: id }, replacement: { ...stripUndefined(fields), ...extra, seq } }
+}
+
+async function importItemsAsync(db: Db, name: CollectionName, items: { id: string }[], seqFor: (index: number) => number): Promise<void> {
+  const replacements = items.map((item, index) => itemReplacement(item, seqFor(index)))
+  await replaceAllAsync(db, name, replacements, items.length)
+}
+
+async function importMarkedFilesAsync(db: Db, markedFiles: StoreSnapshot['markedFiles']): Promise<void> {
+  let seq = 0
+  const replacements = Object.entries(markedFiles).flatMap(([kind, fileIds]) =>
+    fileIds.map(fileId => ({ filter: { kind, fileId }, replacement: { kind, fileId, seq: ++seq } })),
+  )
+  await replaceAllAsync(db, COLLECTIONS.markedFiles, replacements, seq)
+}
+
+async function importPracticeDaysAsync(db: Db, practiceDays: StoreSnapshot['practiceDays']): Promise<void> {
+  const replacements = Object.entries(practiceDays).flatMap(([type, dates]) =>
+    dates.map(date => ({ filter: { type, date }, replacement: { type, date } })),
+  )
+  await replaceAllAsync(db, COLLECTIONS.practiceDays, replacements)
+}
+
+async function importHardToHearAsync(db: Db, hardToHear: StoreSnapshot['hardToHear']): Promise<void> {
+  let seq = 0
+  const replacements = Object.entries(hardToHear).flatMap(([videoKey, lines]) =>
+    lines.map(line => itemReplacement(line, ++seq, { videoKey })),
+  )
+  await replaceAllAsync(db, COLLECTIONS.hardToHearPhrases, replacements, seq)
+}
+
 export async function importSnapshotAsync(db: Db, snapshot: StoreSnapshot): Promise<void> {
-  throw new Error('Not implemented')
+  const newestFirstSeq = (length: number) => (index: number) => length - index
+  const oldestFirstSeq = (index: number) => index + 1
+
+  await importItemsAsync(db, COLLECTIONS.phrases, snapshot.phrases, oldestFirstSeq)
+  await importItemsAsync(db, COLLECTIONS.listeningLinks, snapshot.listeningLinks, newestFirstSeq(snapshot.listeningLinks.length))
+  await importItemsAsync(db, COLLECTIONS.languageIslands, snapshot.languageIslands, newestFirstSeq(snapshot.languageIslands.length))
+  await importItemsAsync(db, COLLECTIONS.notes, snapshot.notes, newestFirstSeq(snapshot.notes.length))
+  await importItemsAsync(db, COLLECTIONS.usefulLinks, snapshot.usefulLinks, oldestFirstSeq)
+  await importMarkedFilesAsync(db, snapshot.markedFiles)
+  await importPracticeDaysAsync(db, snapshot.practiceDays)
+  await importHardToHearAsync(db, snapshot.hardToHear)
 }
