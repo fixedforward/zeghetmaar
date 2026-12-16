@@ -5,7 +5,8 @@
 // the same thing that would happen automatically on your next real edit.
 import { writeFileSync } from 'fs'
 import path from 'path'
-import { getDriveClient, getAllWords, updateWord } from '../app/lib/driveStore'
+import { getDriveClient } from '../app/lib/driveClient'
+import { getAllWords, updateWord } from '../app/lib/driveStore'
 import { config } from '../app/lib/config'
 
 async function main() {

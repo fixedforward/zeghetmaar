@@ -25,7 +25,8 @@ vi.mock('googleapis', () => ({
   },
 }))
 
-import { toApiEntry, renameTag, deleteTag, getPracticedDatesAsync, markPracticedDateAsync, unmarkPracticedDateAsync, getAllWords, normalizeMeanings, getMarkedFileIdsAsync, setFileMarkedAsync, getListeningLinksAsync, addListeningLinkAsync, updateListeningLinkAsync, deleteListeningLinkAsync, listeningVideoKey, getHardToHearPhrasesAsync, addHardToHearPhraseAsync, deleteHardToHearPhraseAsync } from '../lib/driveStore'
+import { renameTag, deleteTag, getPracticedDatesAsync, markPracticedDateAsync, unmarkPracticedDateAsync, getAllWords, getMarkedFileIdsAsync, setFileMarkedAsync, getListeningLinksAsync, addListeningLinkAsync, updateListeningLinkAsync, deleteListeningLinkAsync, getHardToHearPhrasesAsync, addHardToHearPhraseAsync, deleteHardToHearPhraseAsync } from '../lib/driveStore'
+import { listeningVideoKey, normalizeMeanings, toApiEntry } from '../lib/storedData'
 import { encodeYearBitmap } from '../lib/practiceLog'
 import type { Phrase } from '../types'
 

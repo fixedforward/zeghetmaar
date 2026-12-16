@@ -6,13 +6,8 @@ import {
   insertWord,
   updateWord,
   deleteWord,
-  findById,
-  toApiEntry,
-  normalizeWord,
-  normalizeTags,
-  normalizeMeanings,
-  isValidObjectId,
 } from '@/app/lib/driveStore'
+import { isValidObjectId, normalizeMeanings, normalizeTags, normalizeWord, toApiEntry } from '@/app/lib/storedData'
 import { isDriveId } from '@/app/lib/driveArticleStore'
 import { deletePhrasePicturesAsync } from '@/app/lib/drivePictureStore'
 

@@ -4,7 +4,7 @@ const filesListMock = vi.fn()
 const filesGetMock = vi.fn()
 const filesExportMock = vi.fn()
 
-vi.mock('../lib/driveStore', () => ({
+vi.mock('../lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock, export: filesExportMock } }),
 }))
 

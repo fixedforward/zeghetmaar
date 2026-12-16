@@ -15,7 +15,6 @@ vi.mock('@/auth', () => ({ auth: authMock }))
 vi.mock('@/app/lib/driveStore', () => ({
   deleteWord: deleteWordMock,
   getAllWords: getAllWordsMock,
-  isValidObjectId: (id: string) => id.length > 0,
 }))
 vi.mock('@/app/lib/drivePictureStore', () => ({ deletePhrasePicturesAsync: deletePicturesMock }))
 

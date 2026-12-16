@@ -1,10 +1,9 @@
-import path from 'path'
-import { writeFileSync } from 'fs'
 import { randomUUID } from 'crypto'
-import { google } from 'googleapis'
 import { Readable } from 'stream'
 import { config } from './config'
-import type { Phrase, WordEntry, Meaning, ListeningLink, ListeningPhrase, HardToHearPhrase, LanguageIsland, UsefulLink, Note } from '../types'
+import { getDriveClient } from './driveClient'
+import { isListeningPhrase, listeningVideoKey, normalizeTags, normalizeWord, type MarkedFileKind } from './storedData'
+import type { Phrase, Meaning, ListeningLink, ListeningPhrase, HardToHearPhrase, LanguageIsland, UsefulLink, Note } from '../types'
 import {
   isValidIsoDate,
   isoDateToYearDay,
@@ -20,78 +19,6 @@ import {
 // Config
 // ---------------------------------------------------------------------------
 const FILE_ID = config.database.googleJsonFile.googleDriveFileId
-
-// Write the embedded service account to a unique tmp file to avoid conflicts with parallel instances.
-const SA_TMP_PATH = path.join('/tmp', `google-sa-${randomUUID()}.json`)
-writeFileSync(SA_TMP_PATH, JSON.stringify(config.database.googleJsonFile.serviceAccount), 'utf-8')
-
-// ---------------------------------------------------------------------------
-// Auth
-// ---------------------------------------------------------------------------
-export function getDriveClient() {
-  const auth = new google.auth.GoogleAuth({
-    keyFile: SA_TMP_PATH,
-    scopes: ['https://www.googleapis.com/auth/drive'],
-  })
-  return google.drive({ version: 'v3', auth })
-}
-
-// ---------------------------------------------------------------------------
-// Document shape — imported from ../types
-// ---------------------------------------------------------------------------
-export type { Phrase as FraselijstDoc, WordEntry }
-
-export function toApiEntry(doc: Phrase): WordEntry {
-  return {
-    id: doc.id,
-    word: doc.word,
-    meanings: doc.meanings,
-    createdAt: doc.createdAt,
-    updatedAt: doc.updatedAt,
-    ...(doc.tags !== undefined && doc.tags.length > 0 && { tags: doc.tags }),
-    ...(doc.beheersing !== undefined && { beheersing: doc.beheersing }),
-    ...(doc.lastPracticedAt !== undefined && { lastPracticedAt: doc.lastPracticedAt }),
-    ...(doc.isFavorite !== undefined && { isFavorite: doc.isFavorite }),
-    ...(doc.picture !== undefined && { picture: doc.picture }),
-  }
-}
-
-export function normalizeWord(word: string): string {
-  return word.trim().toLowerCase()
-}
-
-export function normalizeTags(tags: string[]): string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const tag of tags) {
-    const trimmed = tag.trim()
-    if (!trimmed) continue
-    const key = trimmed.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    result.push(trimmed)
-  }
-  return result
-}
-
-// Validates/cleans a raw `meanings` payload from a request body: must be a
-// non-empty array of { translation, examples }, each translation non-blank.
-// Returns null if the shape is invalid so the caller can reject the request.
-export function normalizeMeanings(raw: unknown): Meaning[] | null {
-  if (!Array.isArray(raw) || raw.length === 0) return null
-  const result: Meaning[] = []
-  for (const item of raw) {
-    if (typeof item !== 'object' || item === null) return null
-    const { translation, examples } = item as { translation?: unknown; examples?: unknown }
-    if (typeof translation !== 'string' || !translation.trim()) return null
-    const rawExamples = Array.isArray(examples) ? examples : []
-    const cleanExamples = [...new Set(
-      rawExamples.filter((e): e is string => typeof e === 'string').map(e => e.trim()).filter(Boolean)
-    )]
-    result.push({ translation: translation.trim(), examples: cleanExamples })
-  }
-  return result
-}
 
 // ---------------------------------------------------------------------------
 // Migrate legacy / partial entries
@@ -173,12 +100,6 @@ interface StoredRoot {
 
 function toStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : []
-}
-
-export function isListeningPhrase(x: unknown): x is ListeningPhrase {
-  const p = x as Partial<ListeningPhrase> | null
-  return !!p && typeof p.id === 'string' && typeof p.text === 'string' && typeof p.imported === 'boolean' &&
-    (p.seconds === undefined || (Number.isInteger(p.seconds) && p.seconds >= 0))
 }
 
 function toListeningLinks(value: unknown): ListeningLink[] {
@@ -359,10 +280,6 @@ export async function deleteWord(id: string): Promise<Phrase | null> {
   return removed
 }
 
-export function isValidObjectId(id: string): boolean {
-  return typeof id === 'string' && id.length > 0
-}
-
 // ---------------------------------------------------------------------------
 // Tag management — bulk operations across all phrases
 // ---------------------------------------------------------------------------
@@ -478,13 +395,7 @@ export async function deleteTag(tag: string): Promise<number> {
 const MARKED_FILE_FIELDS = {
   quiz: 'preparedQuizFileIds',
   articles: 'readArticleIds',
-} as const satisfies Record<string, keyof StoredRoot>
-
-export type MarkedFileKind = keyof typeof MARKED_FILE_FIELDS
-
-export function isMarkedFileKind(value: string): value is MarkedFileKind {
-  return Object.hasOwn(MARKED_FILE_FIELDS, value)
-}
+} as const satisfies Record<MarkedFileKind, keyof StoredRoot>
 
 export async function getMarkedFileIdsAsync(kind: MarkedFileKind): Promise<string[]> {
   return (await driveReadRoot())[MARKED_FILE_FIELDS[kind]]
@@ -551,11 +462,6 @@ export async function deleteListeningLinkAsync(id: string): Promise<ListeningLin
 // ---------------------------------------------------------------------------
 // Hard-to-hear subtitle lines per Drive video (see StoredRoot), in video order.
 // ---------------------------------------------------------------------------
-
-// "Het Journaal 12 mei" → "hetjournaal12mei".
-export function listeningVideoKey(videoName: string): string {
-  return videoName.toLowerCase().replace(/\s+/g, '')
-}
 
 export async function getAllHardToHearPhrasesAsync(): Promise<Record<string, HardToHearPhrase[]>> {
   return (await driveReadRoot()).hardToHearPhrases

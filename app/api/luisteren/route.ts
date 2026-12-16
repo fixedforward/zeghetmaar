@@ -4,10 +4,10 @@ import {
   addListeningLinkAsync,
   deleteListeningLinkAsync,
   getListeningLinksAsync,
-  isListeningPhrase,
   updateListeningLinkAsync,
   type ListeningLinkUpdate,
 } from '@/app/lib/driveStore'
+import { isListeningPhrase } from '@/app/lib/storedData'
 import { isYouTubeUrl } from '@/app/lib/youtube'
 import { readJsonBody } from '@/app/lib/requestBody'
 

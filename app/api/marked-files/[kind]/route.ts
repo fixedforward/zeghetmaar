@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { getMarkedFileIdsAsync, isMarkedFileKind, setFileMarkedAsync } from '@/app/lib/driveStore'
+import { getMarkedFileIdsAsync, setFileMarkedAsync } from '@/app/lib/driveStore'
+import { isMarkedFileKind } from '@/app/lib/storedData'
 
 type Context = { params: Promise<{ kind: string }> }
 

@@ -1,4 +1,4 @@
-import { getDriveClient } from './driveStore'
+import { getDriveClient } from './driveClient'
 import { readDriveTextFileAsync } from './driveQuizStore'
 import { config } from './config'
 import type { Article, ArticleFolder, ArticleItem } from '../types'

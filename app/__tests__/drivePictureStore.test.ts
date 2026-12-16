@@ -7,7 +7,7 @@ const { filesUpdateMock, listMock, config } = vi.hoisted(() => ({
 }))
 
 vi.mock('../lib/config', () => ({ config }))
-vi.mock('../lib/driveStore', () => ({ getDriveClient: () => ({ files: { update: filesUpdateMock } }) }))
+vi.mock('../lib/driveClient', () => ({ getDriveClient: () => ({ files: { update: filesUpdateMock } }) }))
 vi.mock('../lib/driveArticleStore', () => ({ listDriveFolderFilesAsync: listMock }))
 
 import { deletePhrasePicturesAsync, picturesOnlyUsedBy } from '../lib/drivePictureStore'
