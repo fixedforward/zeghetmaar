@@ -12,10 +12,8 @@ const { authMock, deleteWordMock, getAllWordsMock, deletePicturesMock, afterMock
 
 vi.mock('next/server', async importOriginal => ({ ...(await importOriginal<typeof import('next/server')>()), after: afterMock }))
 vi.mock('@/auth', () => ({ auth: authMock }))
-vi.mock('@/app/lib/driveStore', () => ({
-  deleteWord: deleteWordMock,
-  getAllWords: getAllWordsMock,
-  isValidObjectId: (id: string) => id.length > 0,
+vi.mock('@/app/lib/store', () => ({
+  store: { phrases: { deleteAsync: deleteWordMock, getAllAsync: getAllWordsMock } },
 }))
 vi.mock('@/app/lib/drivePictureStore', () => ({ deletePhrasePicturesAsync: deletePicturesMock }))
 

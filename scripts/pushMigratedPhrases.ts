@@ -1,11 +1,12 @@
 // One-off script: pushes the migrated `meanings` shape back to the live
 // Drive file. Backs up the current raw content first, then forces a full
-// rewrite via a no-op updateWord() call — updateWord() always re-serializes
-// the ENTIRE list (already migrated in memory by getAllWords()), which is
+// rewrite via a no-op phrases.updateAsync() call — phrases.updateAsync() always re-serializes
+// the ENTIRE list (already migrated in memory by phrases.getAllAsync()), which is
 // the same thing that would happen automatically on your next real edit.
 import { writeFileSync } from 'fs'
 import path from 'path'
-import { getDriveClient, getAllWords, updateWord } from '../app/lib/driveStore'
+import { getDriveClient } from '../app/lib/driveClient'
+import { driveJsonStore } from '../app/lib/store/driveJsonStore'
 import { config } from '../app/lib/config'
 
 async function main() {
@@ -17,14 +18,14 @@ async function main() {
   writeFileSync(backupPath, raw.data as string, 'utf-8')
   console.log(`Backed up current Drive content to ${backupPath}`)
 
-  const words = await getAllWords()
+  const words = await driveJsonStore.phrases.getAllAsync()
   if (words.length === 0) {
     console.log('No phrases found — nothing to push.')
     return
   }
 
-  const updated = await updateWord(words[0].id, {})
-  if (!updated) throw new Error('updateWord returned null — push failed.')
+  const updated = await driveJsonStore.phrases.updateAsync(words[0].id, {})
+  if (!updated) throw new Error('updateAsync returned null — push failed.')
   console.log(`Pushed ${words.length} migrated phrases back to Drive.`)
 }
 

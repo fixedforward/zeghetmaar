@@ -1,6 +1,8 @@
 import type { Readable } from 'stream'
 import { config } from './config'
-import { getAllHardToHearPhrasesAsync, getDriveClient, listeningVideoKey } from './driveStore'
+import { getDriveClient } from './driveClient'
+import { store } from './store'
+import { listeningVideoKey } from './storedData'
 import { readDriveTextFileAsync } from './driveQuizStore'
 import { FOLDER_MIME, listDriveFolderFilesAsync, type DriveFile } from './driveArticleStore'
 import { parseSrt } from './srt'
@@ -106,7 +108,7 @@ export function matchHardToHearVideos(tree: ListeningTreeFolder, phrasesByKey: R
 }
 
 export async function getHardToHearVideosAsync(rootFolderId: string): Promise<HardToHearVideo[]> {
-  const [tree, phrasesByKey] = await Promise.all([getListeningTreeAsync(rootFolderId), getAllHardToHearPhrasesAsync()])
+  const [tree, phrasesByKey] = await Promise.all([getListeningTreeAsync(rootFolderId), store.hardToHear.getAllByVideoAsync()])
   return matchHardToHearVideos(tree, phrasesByKey)
 }
 

@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import {
-  addLanguageIslandAsync,
-  deleteLanguageIslandAsync,
-  getLanguageIslandsAsync,
-  updateLanguageIslandAsync,
-  type LanguageIslandUpdate,
-} from '@/app/lib/driveStore'
+import { store } from '@/app/lib/store'
+import type { LanguageIslandUpdate } from '@/app/lib/store/types'
 import { readJsonBody } from '@/app/lib/requestBody'
 import { config } from '@/app/lib/config'
 
@@ -18,7 +13,7 @@ export async function GET() {
 
   try {
     return NextResponse.json({
-      islands: await getLanguageIslandsAsync(),
+      islands: await store.languageIslands.getAllAsync(),
       fileId: config.database.googleJsonFile.googleDriveFileId,
     })
   } catch (err) {
@@ -36,7 +31,7 @@ export async function POST(req: NextRequest) {
   if (!english) return NextResponse.json({ error: 'Vul een Engelse frase in.' }, { status: 400 })
 
   try {
-    return NextResponse.json({ islands: await addLanguageIslandAsync(english) })
+    return NextResponse.json({ islands: await store.languageIslands.addAsync(english) })
   } catch (err) {
     console.error('[/api/language-islands] Failed to add island:', err)
     return NextResponse.json({ error: 'Kon taaleiland niet opslaan.' }, { status: 500 })
@@ -65,7 +60,7 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    return NextResponse.json({ islands: await updateLanguageIslandAsync(id, update) })
+    return NextResponse.json({ islands: await store.languageIslands.updateAsync(id, update) })
   } catch (err) {
     console.error('[/api/language-islands] Failed to update island:', err)
     return NextResponse.json({ error: 'Kon taaleiland niet bijwerken.' }, { status: 500 })
@@ -81,7 +76,7 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 })
 
   try {
-    return NextResponse.json({ islands: await deleteLanguageIslandAsync(id) })
+    return NextResponse.json({ islands: await store.languageIslands.deleteAsync(id) })
   } catch (err) {
     console.error('[/api/language-islands] Failed to delete island:', err)
     return NextResponse.json({ error: 'Kon taaleiland niet verwijderen.' }, { status: 500 })

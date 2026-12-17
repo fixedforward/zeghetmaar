@@ -21,7 +21,7 @@ vi.mock('googleapis', () => ({
 }))
 
 import { GET, POST, PUT, DELETE } from '../api/useful-links/route'
-import { DEFAULT_USEFUL_LINKS } from '../lib/driveStore'
+import { DEFAULT_USEFUL_LINKS } from '../lib/store/driveJsonStore'
 
 const link = { id: 'u1', title: 'Woordenboek', url: 'https://www.vandale.nl/', createdAt: '2026-01-01T00:00:00.000Z' }
 const island = { id: 'i1', english: 'Hi', options: [], createdAt: '2026-01-01T00:00:00.000Z' }

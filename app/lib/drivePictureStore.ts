@@ -1,5 +1,5 @@
 import { config } from './config'
-import { getDriveClient } from './driveStore'
+import { getDriveClient } from './driveClient'
 import { listDriveFolderFilesAsync, type DriveFile } from './driveArticleStore'
 import { findMeaningPictureId } from './pictures'
 import type { Phrase, PictureFile } from '../types'

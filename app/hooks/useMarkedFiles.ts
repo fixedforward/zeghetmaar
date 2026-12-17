@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import type { MarkedFileKind } from '../lib/driveStore'
+import type { MarkedFileKind } from '../lib/storedData'
 
 export function useMarkedFiles(kind: MarkedFileKind) {
   const [markedIds, setMarkedIds] = useState<Set<string>>(new Set())

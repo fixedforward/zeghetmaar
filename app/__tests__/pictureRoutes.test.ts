@@ -12,7 +12,8 @@ const { authMock, filesListMock, filesGetMock, config } = vi.hoisted(() => ({
 
 vi.mock('@/auth', () => ({ auth: authMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
-vi.mock('@/app/lib/driveStore', () => ({
+vi.mock('@/app/lib/store', () => ({ store: {} }))
+vi.mock('@/app/lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock } }),
 }))
 

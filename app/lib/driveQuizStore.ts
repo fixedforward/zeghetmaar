@@ -1,4 +1,4 @@
-import { getDriveClient } from './driveStore'
+import { getDriveClient } from './driveClient'
 import { config } from './config'
 import type { QuizFile, QuizPair } from '../types'
 

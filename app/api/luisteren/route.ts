@@ -1,13 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import {
-  addListeningLinkAsync,
-  deleteListeningLinkAsync,
-  getListeningLinksAsync,
-  isListeningPhrase,
-  updateListeningLinkAsync,
-  type ListeningLinkUpdate,
-} from '@/app/lib/driveStore'
+import { store } from '@/app/lib/store'
+import type { ListeningLinkUpdate } from '@/app/lib/store/types'
+import { isListeningPhrase } from '@/app/lib/storedData'
 import { isYouTubeUrl } from '@/app/lib/youtube'
 import { readJsonBody } from '@/app/lib/requestBody'
 
@@ -18,7 +13,7 @@ export async function GET() {
   if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
 
   try {
-    return NextResponse.json({ links: await getListeningLinksAsync() })
+    return NextResponse.json({ links: await store.listeningLinks.getAllAsync() })
   } catch (err) {
     console.error('[/api/luisteren] Failed to read links:', err)
     return NextResponse.json({ error: 'Kon links niet laden.' }, { status: 500 })
@@ -35,7 +30,7 @@ export async function POST(req: NextRequest) {
   if (!isYouTubeUrl(url)) return NextResponse.json({ error: 'Geef een geldige YouTube-link op.' }, { status: 400 })
 
   try {
-    return NextResponse.json({ links: await addListeningLinkAsync(title, url) })
+    return NextResponse.json({ links: await store.listeningLinks.addAsync(title, url) })
   } catch (err) {
     console.error('[/api/luisteren] Failed to add link:', err)
     return NextResponse.json({ error: 'Kon link niet opslaan.' }, { status: 500 })
@@ -66,7 +61,7 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    return NextResponse.json({ links: await updateListeningLinkAsync(id, update) })
+    return NextResponse.json({ links: await store.listeningLinks.updateAsync(id, update) })
   } catch (err) {
     console.error('[/api/luisteren] Failed to update link:', err)
     return NextResponse.json({ error: 'Kon link niet bijwerken.' }, { status: 500 })
@@ -82,7 +77,7 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 })
 
   try {
-    return NextResponse.json({ links: await deleteListeningLinkAsync(id) })
+    return NextResponse.json({ links: await store.listeningLinks.deleteAsync(id) })
   } catch (err) {
     console.error('[/api/luisteren] Failed to delete link:', err)
     return NextResponse.json({ error: 'Kon link niet verwijderen.' }, { status: 500 })

@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import {
-  addUsefulLinkAsync,
-  deleteUsefulLinkAsync,
-  getUsefulLinksAsync,
-  updateUsefulLinkAsync,
-  type UsefulLinkUpdate,
-} from '@/app/lib/driveStore'
+import { store } from '@/app/lib/store'
+import type { UsefulLinkUpdate } from '@/app/lib/store/types'
 import { parseWebUrl } from '@/app/lib/url'
 import { readJsonBody } from '@/app/lib/requestBody'
 
@@ -20,7 +15,7 @@ export async function GET() {
   if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
 
   try {
-    return NextResponse.json({ links: await getUsefulLinksAsync() })
+    return NextResponse.json({ links: await store.usefulLinks.getAllAsync() })
   } catch (err) {
     console.error('[/api/useful-links] Failed to read links:', err)
     return NextResponse.json({ error: 'Kon links niet laden.' }, { status: 500 })
@@ -36,7 +31,7 @@ export async function POST(req: NextRequest) {
   if (!parseWebUrl(url)) return NextResponse.json(INVALID_URL, { status: 400 })
 
   try {
-    return NextResponse.json({ links: await addUsefulLinkAsync(trimmed(body.title) || url, url) })
+    return NextResponse.json({ links: await store.usefulLinks.addAsync(trimmed(body.title) || url, url) })
   } catch (err) {
     console.error('[/api/useful-links] Failed to add link:', err)
     return NextResponse.json({ error: 'Kon link niet opslaan.' }, { status: 500 })
@@ -64,7 +59,7 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    return NextResponse.json({ links: await updateUsefulLinkAsync(id, update) })
+    return NextResponse.json({ links: await store.usefulLinks.updateAsync(id, update) })
   } catch (err) {
     console.error('[/api/useful-links] Failed to update link:', err)
     return NextResponse.json({ error: 'Kon link niet bijwerken.' }, { status: 500 })
@@ -80,7 +75,7 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 })
 
   try {
-    return NextResponse.json({ links: await deleteUsefulLinkAsync(id) })
+    return NextResponse.json({ links: await store.usefulLinks.deleteAsync(id) })
   } catch (err) {
     console.error('[/api/useful-links] Failed to delete link:', err)
     return NextResponse.json({ error: 'Kon link niet verwijderen.' }, { status: 500 })
