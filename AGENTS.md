@@ -18,10 +18,12 @@ in mini AI-graded conversations, keep a list of handy links and write personal n
   models are called directly.
 - **Auth:** Google login via NextAuth (`auth.ts`), restricted to an allowlist of emails.
   Only used to gate writes to the phrase list — reading and the AI tabs work when logged out.
-- **Storage:** the phrase list is not a static file — it's a JSON blob stored in Google
-  Drive, read/written via a service account (`app/lib/store/driveJsonStore.ts`, behind the `AppStore`
-  interface in `app/lib/store/types.ts`; routes only use `store` from `app/lib/store`). The Handige links and the
-  Notities live on the same file (`usefulLinks`, `notes`).
+- **Storage:** all data lives behind the `AppStore` interface (`app/lib/store/types.ts`); routes only use
+  `store` from `app/lib/store`. `database.provider` in the config picks the implementation:
+  `driveJsonStore` (the default: a JSON blob in Google Drive, read/written via a service account,
+  `app/lib/store/driveJsonStore.ts`; the Handige links and the Notities live on the same file as
+  `usefulLinks`, `notes`) or `mongoStore` (MongoDB, e.g. Atlas, `app/lib/store/mongoStore.ts`). The Drive store
+  stays as a rollback for now and goes away later.
 
 Everything is served from a single Next.js process on a single port.
 
@@ -81,7 +83,12 @@ Everything is served from a single Next.js process on a single port.
 | `app/api/health/route.ts` | GET handler: liveness check (no external calls) |
 | `app/api/auth/[...nextauth]/route.ts` | NextAuth route handlers |
 | `auth.ts` | NextAuth config: Google provider, allowed-email check, custom error redirect |
-| `app/lib/store/types.ts` + `app/lib/store/index.ts` | The `AppStore` interface: one group per kind of data (`phrases` incl. tag rename/delete, `practiceLog`, `markedFiles`, `listeningLinks`, `languageIslands`, `usefulLinks`, `notes`, `hardToHear`), every method `…Async`, the list groups returning the whole list after a change. `index.ts` exports the `store` that routes use (today always `driveJsonStore`) |
+| `app/lib/store/types.ts` + `app/lib/store/index.ts` | The `AppStore` interface: one group per kind of data (`phrases` incl. tag rename/delete, `practiceLog`, `markedFiles`, `listeningLinks`, `languageIslands`, `usefulLinks`, `notes`, `hardToHear`), every method `…Async`, the list groups returning the whole list after a change. `index.ts` exports the `store` that routes use, picked once from `config.database.provider` (`mongodb` → `createMongoStore(getMongoDbAsync)`, otherwise `driveJsonStore`) |
+| `app/lib/store/mongoStore.ts` | `AppStore` on MongoDB: one collection per kind of data (`phrases`, `practiceDays`, `markedFiles`, `listeningLinks`, `languageIslands`, `usefulLinks`, `notes`, `hardToHearPhrases`), `_id` = the item's own id (a UUID string, no ObjectId). Order comes from a `seq` number per item, taken with `$inc` from the `counters` collection, because many phrases share the same `updatedAt` and Drive keeps those in file order (phrases: `updatedAt` desc then `seq` asc; listening links, taaleilanden and notes: newest first; useful links and marked files: order added; hard-to-hear lines: `seconds` then `seq`). A field updated to `undefined` is removed with `$unset`, like `JSON.stringify` drops it on Drive; nothing is stored as `null`. `ensureMongoIndexesAsync` creates the indexes (unique `phrases.normalizedWord`, unique `markedFiles {kind, fileId}`, unique `practiceDays {type, date}`, `hardToHearPhrases {videoKey, seconds}`) and is safe to run twice; `importSnapshotAsync` upserts a whole `StoreSnapshot` by id and sets `seq`/`counters` so every list reads back in the snapshot's order |
+| `app/lib/store/snapshot.ts` | `StoreSnapshot` (every list of the store in one object), `readStoreSnapshotAsync(store)` (reads it through `AppStore`, so it works on either store) and `countSnapshot` (the number per list, used to compare Drive with Mongo) |
+| `app/lib/mongoClient.ts` | `getMongoDbAsync()`: one `MongoClient` kept on `global`, returns the `dbName` database (throws when `database.mongodb.uri` is missing; a failed connect is not cached); `closeMongoAsync()` for scripts |
+| `scripts/copy-store.ts` | One-off copy from the Drive store to MongoDB, `npx tsx scripts/copy-store.ts [--dry-run]`: reads Drive through `readStoreSnapshotAsync`, prints the counts; `--dry-run` stops there and never contacts Mongo. Otherwise it needs `database.mongodb.uri`, creates the indexes, imports (upsert by id, so running it twice is safe, and it never deletes), then prints Drive and Mongo counts side by side; it warns when Mongo has more, and exits with 1 when Mongo has fewer |
+| `scripts/startup.ts` | What `npm run dev` / `npm start` run: when `database.provider` is `mongodb` it first pings Mongo and runs `ensureMongoIndexesAsync`; if that fails it prints the error and exits with 1, so Next.js doesn't start. With the Drive provider it starts Next.js right away |
 | `app/lib/store/driveJsonStore.ts` | `AppStore` on Google Drive: reads/writes the phrase-list JSON file (`phrases`; `preparedQuizFileIds` / `readArticleIds` for the quiz/article checkboxes; `listeningLinks`; `hardToHearPhrases` keyed by `listeningVideoKey(video name)`: lowercase without spaces, so the lines stay with a video moved to another folder; `languageIslands`; `usefulLinks`; `notes`), and the practice days as `appProperties` on the same file |
 | `app/lib/storedData.ts` | Pure helpers shared by routes and stores: `normalizeWord`/`normalizeTags`/`normalizeMeanings`, `toApiEntry`, `isListeningPhrase`, `listeningVideoKey`, `isValidObjectId`, `MarkedFileKind`/`isMarkedFileKind` |
 | `app/lib/driveClient.ts` | `getDriveClient()`: the service-account Drive client every Drive-backed module uses |
@@ -116,7 +123,7 @@ Everything is served from a single Next.js process on a single port.
 | `app/lib/shuffle.ts` | Generic Fisher–Yates `shuffleArray` helper |
 | `app/lib/raceModels.ts` | Races free OpenRouter models against each other with a timeout |
 | `app/lib/apiClient.ts` | Shared `chatRequest` helper for calling `/api/chat` |
-| `app/lib/config.ts` | Loads and validates `app/config.json` |
+| `app/lib/config.ts` | Loads and validates `app/config.json` (`validateConfig`): `database.provider` defaults to `googleJsonFile` and must be that or `mongodb`; `database.mongodb.uri` is required for `mongodb`, `dbName` defaults to `zeghetmaar` |
 | `app/config/models.ts` | Selectable models (`MODEL_OPTIONS`), free-model list (`GRATIS_MODELS`), default model |
 | `app/config.json` | Optional local config for API key, Drive file ID/service account, and auth secrets (not committed) |
 | `app/config.example.json` | Example config file — copy to `app/config.json` to use |
@@ -144,7 +151,15 @@ fallback for these — `config.json` is required. It must provide:
 - `auth.nextAuthSecret`, `auth.oauth2Providers.google.clientId` / `.clientSecret` /
   `.allowedEmails` — Google OAuth app credentials and the emails allowed to log in.
 
+`googleJsonFile` stays required whichever store is picked: its service account also reads the
+quiz, article, listening and picture folders.
+
 Optional:
+
+- `database.provider` — `"googleJsonFile"` (the default) or `"mongodb"`: which `AppStore` the app uses.
+- `database.mongodb.uri` — MongoDB connection string (e.g. Atlas). Required when the provider is
+  `mongodb`; `scripts/copy-store.ts` reads it too. `database.mongodb.dbName` — database name,
+  default `zeghetmaar`.
 
 - `database.googleQuizFolder.folderId` — Drive folder holding quiz text files, readable
   by the same service account as above. Enables the Quiz tab; if unset, the app still
@@ -197,9 +212,15 @@ See `app/config.example.json` for the full shape. The default selectable model i
 - **Routes only use `store`:** API routes call `store` from `app/lib/store` (the `AppStore` interface in
   `app/lib/store/types.ts`), never a storage module directly, so the storage can be swapped (e.g. for
   MongoDB) without touching the routes. `app/__tests__/appStore.contract.test.ts` runs the same behavior
-  tests against every implementation (`describe.each`); Drive-only details (old file shapes, dropping
+  tests against every implementation (`describe.each`: both `driveJsonStore` and `mongoStore` run the
+  shared suite); Drive-only details (old file shapes, dropping
   broken data, the `appProperties` bitmap, not writing when nothing changed) are tested in
-  `driveJsonStore.test.ts`.
+  `driveJsonStore.test.ts`, Mongo-only ones in `mongoStore.test.ts`. The Mongo tests use
+  `mongodb-memory-server-core` (dev dependency), which downloads a `mongod` (~100 MB) on the first test run.
+- **Switching to MongoDB:** copy the data with `scripts/copy-store.ts` (try `--dry-run` first), then set
+  `database.provider` to `mongodb`. Don't edit data between the copy and the switch (the copy can be
+  run again, it is safe). Rollback = set `provider` back to `googleJsonFile`; Drive then misses every
+  change made in Mongo.
 - **Service accounts can't create Drive files:** they have no storage quota of their own
   (Google's API rejects `files.create` outside a Shared Drive with "Service Accounts do not
   have storage quota"). Every Drive-backed feature must reuse a file the service account
@@ -275,7 +296,8 @@ key per log type per year: `practice_oefensessie_2026` / `practice_quiz_2026` �
 46-byte bitmap, one bit per day-of-year. That keeps the whole history well under Drive's
 124-byte-per-property limit (`app/lib/practiceLog.ts` has the encode/decode and log-type
 namespacing; `driveJsonStore.ts`'s `store.practiceLog` methods read/write it, each taking a
-`PracticeLogType` first argument).
+`PracticeLogType` first argument). On MongoDB (`mongoStore`) the days are plain `{ type, date }`
+documents in `practiceDays`; the bitmap is Drive-only.
 
 ## Logging
 

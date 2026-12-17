@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { resetFakeDriveFile } from './helpers/fakeDrive'
+import { getEmptyTestDbAsync, startMemoryMongoAsync, stopMemoryMongoAsync } from './helpers/memoryMongo'
 
 vi.mock('../lib/config', () => ({
   config: { database: { googleJsonFile: { googleDriveFileId: 'file123', serviceAccount: {} } } },
@@ -11,6 +12,7 @@ vi.mock('../lib/driveClient', async () => {
 })
 
 import { driveJsonStore } from '../lib/store/driveJsonStore'
+import { createMongoStore, ensureMongoIndexesAsync } from '../lib/store/mongoStore'
 import type { AppStore } from '../lib/store/types'
 import type { Phrase } from '../types'
 
@@ -21,7 +23,15 @@ const stores: [name: string, createEmptyStoreAsync: () => Promise<AppStore>][] =
     resetFakeDriveFile(JSON.stringify({ usefulLinks: [] }))
     return driveJsonStore
   }],
+  ['mongodb', async () => {
+    const db = await getEmptyTestDbAsync()
+    await ensureMongoIndexesAsync(db)
+    return createMongoStore(async () => db)
+  }],
 ]
+
+beforeAll(startMemoryMongoAsync, 120_000)
+afterAll(stopMemoryMongoAsync)
 
 const NOW = '2026-12-16T10:00:00.000Z'
 
@@ -85,6 +95,21 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
 
     it('updateAsync returns null for an unknown id', async () => {
       expect(await store.phrases.updateAsync('nope', { isFavorite: true })).toBeNull()
+    })
+
+    it('updateAsync with a field set to undefined removes that field', async () => {
+      const { picture: _picture, ...withoutPicture } = await store.phrases.insertAsync(newPhrase('fiets', { picture: 'pic1' }))
+
+      await store.phrases.updateAsync(withoutPicture.id, { picture: undefined })
+
+      expect((await store.phrases.getAllAsync())[0]).toEqual(withoutPicture)
+    })
+
+    it('updateAsync with no fields returns the phrase unchanged', async () => {
+      const fiets = await store.phrases.insertAsync(newPhrase('fiets'))
+
+      expect(await store.phrases.updateAsync(fiets.id, {})).toEqual(fiets)
+      expect(await store.phrases.getAllAsync()).toEqual([fiets])
     })
 
     it('deleteAsync removes the phrase and returns it', async () => {
@@ -362,6 +387,13 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
 
       expect(lines.map(l => l.text)).toEqual(['Eerder in de video.', 'Later in de video.'])
       expect(lines[0]).toEqual({ id: expect.any(String), text: 'Eerder in de video.', seconds: 3, endSeconds: 4.5, createdAt: NOW })
+    })
+
+    it('a line added without endSeconds has no endSeconds', async () => {
+      const [line] = await store.hardToHear.addAsync('Het Journaal', 'Dat zie je wel vaker.', 12.5)
+
+      expect(line).toEqual({ id: expect.any(String), text: 'Dat zie je wel vaker.', seconds: 12.5, createdAt: NOW })
+      expect((await store.hardToHear.getForVideoAsync('Het Journaal'))[0]).toEqual(line)
     })
 
     it('adding the same line (same text and start) again changes nothing', async () => {

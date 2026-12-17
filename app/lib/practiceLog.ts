@@ -18,6 +18,10 @@ export function isValidIsoDate(date: string): boolean {
   return ISO_DATE_RE.test(date)
 }
 
+export function assertValidIsoDate(date: string): void {
+  if (!isValidIsoDate(date)) throw new Error('date must be in YYYY-MM-DD format.')
+}
+
 export function isoDateToYearDay(date: string): { year: number; day: number } {
   const match = date.match(ISO_DATE_RE)
   if (!match) throw new Error('date must be in YYYY-MM-DD format.')

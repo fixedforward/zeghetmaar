@@ -1,8 +1,11 @@
 /**
- * Startup wrapper: launches Next.js (JSON file store, no external DB needed).
+ * Startup wrapper: checks MongoDB when it is the configured store, then launches Next.js.
  * Usage:  tsx scripts/startup.ts dev | start
  */
 import { spawn } from 'child_process'
+import { config } from '../app/lib/config'
+import { closeMongoAsync, getMongoDbAsync } from '../app/lib/mongoClient'
+import { ensureMongoIndexesAsync } from '../app/lib/store/mongoStore'
 
 const mode = process.argv[2] ?? 'dev'
 
@@ -11,7 +14,26 @@ if (mode !== 'dev' && mode !== 'start') {
   process.exit(1)
 }
 
-async function main() {
+async function checkMongoAsync() {
+  console.log('[startup] Checking MongoDB...')
+  try {
+    const db = await getMongoDbAsync()
+    await db.command({ ping: 1 })
+    await ensureMongoIndexesAsync(db)
+    await closeMongoAsync()
+    console.log('[startup] MongoDB check passed.')
+  } catch (err) {
+    console.error('[startup] MongoDB check failed — Next.js not started.')
+    console.error(err)
+    process.exit(1)
+  }
+}
+
+async function mainAsync() {
+  if (config.database.provider === 'mongodb') {
+    await checkMongoAsync()
+  }
+
   const child = spawn('npx', ['next', mode], {
     stdio: 'inherit',
     shell: false,
@@ -22,4 +44,4 @@ async function main() {
   })
 }
 
-main()
+mainAsync()

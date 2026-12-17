@@ -26,6 +26,7 @@ Additional UX touches: a text-selection popup that sends highlighted text straig
 - **Tailwind CSS v4**
 - **NextAuth v5** — Google OAuth, single allowed-email guard
 - **Google Drive API** — service-account auth, Drive file as a lightweight JSON store
+- **MongoDB (Atlas)** — optional second store, picked with `database.provider`
 - **OpenRouter** — unified API for multiple AI models (swap providers without code changes)
 - **Vitest** + **Playwright** — unit and end-to-end tests
 
@@ -34,6 +35,8 @@ Additional UX touches: a text-selection popup that sends highlighted text straig
 ## Architecture notes
 
 **Google Drive as a database.** The word list lives in a JSON file on Google Drive, read and written via a service account. No database to spin up, no migrations, no infra to maintain. Deliberately not scalable — and that's fine for a personal tool. The trade-off is documented openly in the setup guide below. This decision is also made since renting a database increases costs.
+
+MongoDB (Atlas) is now an option next to the Drive file: `database.provider` in the config picks `googleJsonFile` (the default) or `mongodb`. Both sit behind the same `AppStore` interface, so nothing else changes. A copy script (`scripts/copy-store.ts`) moves the data from Drive to Mongo once.
 
 **Custom hooks over component state.** Business logic lives in `useWords`, `useAiChat`, `usePhrasePractice`, and `useExercises`. Components stay thin and are straightforward to test.
 
