@@ -18,7 +18,8 @@ Playwright is installed for e2e tests but has no npm script; invoke it directly.
 
 ## Notes
 
-- Runtime config (API keys, Google Drive file ID, allowed email) comes from env vars or
+- Runtime config (API keys, Google Drive file ID, allowed email, the storage choice
+  `database.provider` and the MongoDB uri) comes from env vars or
   `app/config.json` — the latter is git-ignored; see `app/config.example.json`.
 - Selectable AI models are defined in `app/config/models.ts`.
 - Business logic lives in hooks (`app/hooks/useWords.ts`, `useAiChat.ts`,
