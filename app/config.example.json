@@ -1,6 +1,10 @@
 {
   "aiProviders": {
-    "openRouterApiKey": "sk-or-..."
+    "bedrock": {
+      "_comment": "optional: an Amazon Bedrock API key and the region it was made in; enables the AI features",
+      "apiKey": "ABSK...",
+      "region": "eu-west-1"
+    }
   },
   "database": {
     "mongodb": {

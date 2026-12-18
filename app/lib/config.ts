@@ -1,9 +1,14 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 
+export interface BedrockConfig {
+  apiKey: string
+  region: string
+}
+
 export interface AppConfig {
-  aiProviders: {
-    openRouterApiKey: string
+  aiProviders?: {
+    bedrock?: BedrockConfig
   }
   database: {
     mongodb: {
@@ -42,7 +47,11 @@ export function validateConfig(raw: Record<string, unknown>): AppConfig {
   const missing: string[] = []
 
   const ai = raw.aiProviders as Record<string, unknown> | undefined
-  if (!ai?.openRouterApiKey) missing.push('aiProviders.openRouterApiKey')
+  const bedrock = ai?.bedrock as Record<string, unknown> | undefined
+  if (bedrock) {
+    if (!bedrock.apiKey) missing.push('aiProviders.bedrock.apiKey')
+    if (!bedrock.region) missing.push('aiProviders.bedrock.region')
+  }
 
   const db = raw.database as Record<string, unknown> | undefined
   const mongo = db?.mongodb as Record<string, unknown> | undefined

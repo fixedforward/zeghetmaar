@@ -13,9 +13,10 @@ in mini AI-graded conversations, keep a list of handy links and write personal n
 
 - **Frontend:** Next.js 15+ (App Router), React 19, Tailwind CSS 4.
 - **Backend:** Next.js API route handlers (`app/api/*`) — no separate server process.
-- **AI Provider:** [OpenRouter](https://openrouter.ai). Free-tier models are raced in
-  parallel batches (`app/lib/raceModels.ts`) so the fastest response wins; non-free
-  models are called directly.
+- **AI Provider:** Claude Haiku 5.5 on Amazon Bedrock, through the Anthropic Bedrock SDK
+  (`app/lib/bedrockChat.ts`). The model values in `MODEL_OPTIONS` are Bedrock model ids; Haiku 5.5
+  is called through the EU inference profile `eu.anthropic.claude-haiku-5-5` (it has no in-region
+  access, only the `eu.`/`global.` profiles). OpenRouter and its free models were removed.
 - **Auth:** Google login via NextAuth (`auth.ts`), restricted to an allowlist of emails.
   Only used to gate writes to the phrase list — reading and the AI tabs work when logged out.
 - **Storage:** all data lives behind the `AppStore` interface (`app/lib/store/types.ts`); routes only use
@@ -52,7 +53,7 @@ Everything is served from a single Next.js process on a single port.
 | `app/components/PracticeModal.tsx` | Modal for the phrase-practice flow |
 | `app/components/SelectionPopup.tsx` | Floating explain-this-text popup (Herschrijver) |
 | `app/components/ErrorBoundary.tsx` | Wraps each tab so one tab crashing doesn't take down the app |
-| `app/api/chat/route.ts` | POST handler: proxies to OpenRouter, races free models |
+| `app/api/chat/route.ts` | POST handler: sends the prompt (as system) and text to Claude on Bedrock via `bedrockChatAsync`; an unknown model falls back to `DEFAULT_MODEL` (`isKnownModel`), 500 when `aiProviders.bedrock` is missing, 502 when the call fails |
 | `app/api/words/route.ts` | GET/POST/PUT/DELETE for the phrase list; writes require an authenticated session. DELETE answers right away and then, via Next.js `after()`, removes the deleted phrase's meaning pictures that no other phrase still shows (`deletePhrasePicturesAsync`); a failure there is only logged |
 | `app/api/tags/route.ts` | PUT/DELETE for bulk tag operations — rename or remove a tag across every phrase that has it; login required |
 | `app/api/quiz/files/route.ts` | GET handler: lists quiz files in the configured Drive folder; login required |
@@ -119,10 +120,10 @@ Everything is served from a single Next.js process on a single port.
 | `app/lib/drivePictureStore.ts` + `app/lib/pictures.ts` | Phrase pictures: a phrase's optional `picture` field is the Drive file id of an image in `googlePicturesFolder`. `listPicturesAsync` lists the folder; `deletePhrasePicturesAsync` removes a deleted phrase's pictures (`picturesOnlyUsedBy` keeps any picture another phrase still shows; it trashes the file, or, when the service account may not trash it because it doesn't own it, takes it out of the pictures folder); `pictureUrl` builds the `/api/pictures/<id>` URL; `findPictureForPhrase` finds an image named after the phrase (`fiets.png` for "fiets") to suggest; phrases and meanings can be whole sentences, so names are compared on letters and digits only (`matchKey`: `hoe gaat het.png` matches "Hoe gaat het?"), and only a real image extension is stripped |
 | `app/hooks/usePictures.ts` + `app/components/PicturePicker.tsx` + `app/components/PhrasePicture.tsx` | Picture dropdown in `PhraseDetailModal` (with a "Gebruik <naam>" suggestion and a preview; logged out it only shows the saved picture), saved via `useWords`'s `editPicture` (`null` removes it); `PhrasePicture` hides itself when the image fails to load. Cloze kaarten show the picture on the meaning side of the card (back normally, front when reversed); Cloze typen shows the picture of that sentence's meaning once the answer is checked. Every meaning without a picture (Cloze kaarten/typen, `PhraseDetailModal`) shows "Geen afbeelding beschikbaar" instead, also when the image fails to load (`MeaningPicture` in `PhrasePicture.tsx`, lookup in `findMeaningPictureId`) |
 | `app/lib/shuffle.ts` | Generic Fisher–Yates `shuffleArray` helper |
-| `app/lib/raceModels.ts` | Races free OpenRouter models against each other with a timeout |
+| `app/lib/bedrockChat.ts` | Claude on Amazon Bedrock for `/api/chat`: the model is sent with `AnthropicBedrock` (Bedrock Runtime, which takes inference profile ids) from `@anthropic-ai/bedrock-sdk`, using the Bedrock API key and region from `aiProviders.bedrock`; the route prompt is the `system` field, the text the user message; returns the text blocks, throws on a refusal |
 | `app/lib/apiClient.ts` | Shared `chatRequest` helper for calling `/api/chat` |
 | `app/lib/config.ts` | Loads and validates `app/config.json` (`validateConfig`): `database.mongodb.uri` and `database.serviceAccount` are required, `dbName` defaults to `zeghetmaar`; a leftover `database.provider` is ignored |
-| `app/config/models.ts` | Selectable models (`MODEL_OPTIONS`), free-model list (`GRATIS_MODELS`), default model |
+| `app/config/models.ts` | Selectable models (`MODEL_OPTIONS`, Bedrock model ids), default model, `isKnownModel` |
 | `app/config.json` | Optional local config for API key, MongoDB uri, service account, and auth secrets (not committed) |
 | `app/config.example.json` | Example config file — copy to `app/config.json` to use |
 | `next.config.js` | Next.js config with Turbopack root fix |
@@ -143,7 +144,6 @@ No separate backend process is needed.
 and throws at startup if required fields are missing. There is no environment-variable
 fallback for these — `config.json` is required. It must provide:
 
-- `aiProviders.openRouterApiKey` — OpenRouter API key.
 - `database.mongodb.uri` — MongoDB connection string (e.g. Atlas); `database.mongodb.dbName` is
   optional (default `zeghetmaar`).
 - `database.serviceAccount` — Google service-account credentials, used to read the Drive folders
@@ -153,6 +153,11 @@ fallback for these — `config.json` is required. It must provide:
 
 Optional:
 
+- `aiProviders.bedrock.apiKey` / `.region` — an Amazon Bedrock API key and the AWS region it
+  was made in (a short-term key is tied to its region and lasts at most 12 hours; use a
+  long-term key on Render). Enables the AI features; without it `/api/chat` answers a
+  "not configured" error and the rest of the app still works. A leftover
+  `aiProviders.openRouterApiKey` is ignored.
 - `database.googleQuizFolder.folderId` — Drive folder holding quiz text files, readable
   by the service account (`database.serviceAccount`). Enables the Quiz tab; if unset, the app still
   starts normally and the Quiz tab's file-list endpoint returns a "not configured" error.
@@ -178,7 +183,7 @@ See `app/config.example.json` for the full shape. The default selectable model i
 - **Hydration guard:** `HomeClient` renders `null` on the server and on the initial client pass,
   then switches to the real UI in `useEffect`. This prevents SSR mismatches.
 - **Health check is local:** `GET /api/health` returns a hardcoded `{ ok: true }` — it does not
-  call OpenRouter, so it never wastes API tokens.
+  call Bedrock, so it never wastes API tokens.
 - **Turbopack root:** `next.config.js` sets `turbopack.root: __dirname` to prevent Turbopack from
   walking up to a parent directory with its own `package.json` and breaking module resolution.
 - **Read-only without login:** anyone can browse the phrase list and use the AI tabs; only
@@ -188,9 +193,8 @@ See `app/config.example.json` for the full shape. The default selectable model i
   default `/api/auth/error` page. `HomeClient.tsx` reads that `error` query param on mount (and a `tab` param, e.g. `/?tab=luisteren`, to open that tab),
   shows a dismissible Dutch error banner (`AUTH_ERROR_MESSAGES`), and strips the param from
   the URL so refreshing doesn't re-show it.
-- **Free models are raced, not just called:** `/api/chat` sends free-tier requests to several
-  models in parallel batches and returns whichever responds first, to work around free-model
-  rate limits and downtime.
+- **Only known models are called:** `/api/chat` falls back to `DEFAULT_MODEL` when the request
+  names a model that isn't in `MODEL_OPTIONS`, so a client can't run up costs on another model.
 - **Focus screen theme through Tailwind's color variables:** Tailwind 4 color classes read
   `var(--color-…)`, so `.focus-mode` (`globals.css`) redefines those variables: white and light
   grays become dark surfaces, dark grays light text, and each color swaps its light and dark
@@ -284,4 +288,4 @@ log types and the date helpers).
 
 Hooks and components log errors to the browser console with a `[tag]` prefix (e.g.
 `[usePhrasePractice]`). The API route handlers log HTTP status and error detail for failed
-OpenRouter or Google Drive requests.
+Bedrock or Google Drive requests.

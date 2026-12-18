@@ -27,7 +27,7 @@ Additional UX touches: a text-selection popup that sends highlighted text straig
 - **NextAuth v5** — Google OAuth, single allowed-email guard
 - **MongoDB (Atlas)** — the data store (phrases, notes, links, practice days, ...)
 - **Google Drive API** — service-account auth, only used to read the quiz, article, listening and picture folders
-- **OpenRouter** — unified API for multiple AI models (swap providers without code changes)
+- **Amazon Bedrock** — Claude Haiku 5.5 for the AI features, via `@anthropic-ai/bedrock-sdk`
 - **Vitest** + **Playwright** — unit and end-to-end tests
 
 ---
@@ -38,7 +38,7 @@ Additional UX touches: a text-selection popup that sends highlighted text straig
 
 **Custom hooks over component state.** Business logic lives in `useWords`, `useAiChat`, `usePhrasePractice`, and `useExercises`. Components stay thin and are straightforward to test.
 
-**AI model switching at runtime.** The model selector in the header swaps the OpenRouter model for all AI calls in the session. Useful for comparing response quality without redeploying.
+**AI model switching at runtime.** The model selector in Instellingen swaps the Bedrock model for all AI calls in the session. Useful for comparing response quality without redeploying.
 
 **NextAuth host-header injection protection.** Production deployments set `AUTH_TRUST_HOST=true` and rely on the platform's edge proxy to sanitise the `Host` header before it reaches Next.js — ensuring the OAuth redirect URI can never be spoofed.
 
@@ -70,7 +70,7 @@ Create `app/config.json` (git-ignored):
 
 ```json
 {
-  "openrouterApiKey": "sk-or-...",
+  "aiProviders": { "bedrock": { "apiKey": "<Bedrock API key>", "region": "eu-west-1" } },
   "googleKeyFile": "/absolute/path/to/your-service-account.json",
   "userCreds": {
     "authFile": "/absolute/path/to/userauth.cred.json"

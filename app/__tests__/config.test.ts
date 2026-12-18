@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest'
 
 const validConfig = vi.hoisted(() => ({
-  aiProviders: { openRouterApiKey: 'key' },
+  aiProviders: {} as Record<string, unknown>,
   database: {
     mongodb: { uri: 'mongodb://localhost:27017', dbName: 'Zeghetmaar' } as { uri?: string; dbName?: string },
     serviceAccount: { client_email: 'robot@example.iam.gserviceaccount.com' } as Record<string, unknown> | undefined,
@@ -47,6 +47,26 @@ describe('validateConfig', () => {
 
   it('throws when the service account is missing', () => {
     expect(() => validateConfig(withDatabase({ serviceAccount: undefined }))).toThrow(/database\.serviceAccount/)
+  })
+
+  it('keeps an optional bedrock provider', () => {
+    const bedrock = { apiKey: 'bedrock-key', region: 'us-east-1' }
+
+    const result = validateConfig({ ...validConfig, aiProviders: { ...validConfig.aiProviders, bedrock } })
+
+    expect(result.aiProviders?.bedrock).toEqual(bedrock)
+  })
+
+  it('throws when the bedrock provider misses its key or region', () => {
+    const withBedrock = (bedrock: Record<string, unknown>) => ({ ...validConfig, aiProviders: { ...validConfig.aiProviders, bedrock } })
+
+    expect(() => validateConfig(withBedrock({ region: 'us-east-1' }))).toThrow(/aiProviders\.bedrock\.apiKey/)
+    expect(() => validateConfig(withBedrock({ apiKey: 'k' }))).toThrow(/aiProviders\.bedrock\.region/)
+  })
+
+  it('accepts a config without an AI provider and ignores a leftover OpenRouter key', () => {
+    expect(() => validateConfig({ ...validConfig, aiProviders: undefined })).not.toThrow()
+    expect(() => validateConfig({ ...validConfig, aiProviders: { openRouterApiKey: 'sk-or-old' } })).not.toThrow()
   })
 
   it('ignores a leftover provider key', () => {
