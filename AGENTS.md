@@ -81,6 +81,7 @@ Everything is served from a single Next.js process on a single port.
 | `app/components/ConfirmDeleteButton.tsx` | "✕ Verwijderen" with a Ja/Nee confirm, used by Taaleilanden |
 | `app/lib/requeue.ts` | `randomRequeueGap` + `insertLater`: the "wrong answer comes back 2–5 cards later" step shared by Quiz and Cloze |
 | `app/api/health/route.ts` | GET handler: liveness check (no external calls) |
+| `app/api/health/mongo/route.ts` + `app/hooks/useMongoCheck.ts` | GET handler: pings MongoDB through `getMongoDbAsync` (whatever `database.provider` is, so the uri can be checked on Render before switching) and returns `{ ok, ms, provider }`, 501 without `database.mongodb.uri`, 503 with only the error name when the ping fails (never the uri); login required. Instellingen → Database has a "Test MongoDB-verbinding" button for it (logged in only) |
 | `app/api/auth/[...nextauth]/route.ts` | NextAuth route handlers |
 | `auth.ts` | NextAuth config: Google provider, allowed-email check, custom error redirect |
 | `app/lib/store/types.ts` + `app/lib/store/index.ts` | The `AppStore` interface: one group per kind of data (`phrases` incl. tag rename/delete, `practiceLog`, `markedFiles`, `listeningLinks`, `languageIslands`, `usefulLinks`, `notes`, `hardToHear`), every method `…Async`, the list groups returning the whole list after a change. `index.ts` exports the `store` that routes use, picked once from `config.database.provider` (`mongodb` → `createMongoStore(getMongoDbAsync)`, otherwise `driveJsonStore`) |

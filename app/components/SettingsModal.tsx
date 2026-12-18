@@ -2,6 +2,7 @@ import { TAB_LABELS } from '../config/tabs'
 import { MODEL_OPTIONS } from '../config/models'
 import type { useTabSettings } from '../hooks/useTabSettings'
 import { THEME_CHOICES, type ThemeChoice } from '../lib/theme'
+import { useMongoCheck } from '../hooks/useMongoCheck'
 
 interface SessionLike {
   user?: {
@@ -22,6 +23,7 @@ type Props = ReturnType<typeof useTabSettings> & {
 
 export function SettingsModal(props: Props) {
   const { isOpen, close, order, hidden, toggleVisible, moveUp, moveDown, activeModel, setActiveModel, theme, setTheme, session, onSignIn, onSignOut } = props
+  const mongoCheck = useMongoCheck()
 
   if (!isOpen) return null
 
@@ -63,6 +65,26 @@ export function SettingsModal(props: Props) {
             </button>
           )}
         </div>
+
+        {session && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Database</p>
+            <button
+              onClick={mongoCheck.checkAsync}
+              disabled={mongoCheck.checking}
+              className="text-sm border rounded px-2 py-1 bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+            >
+              {mongoCheck.checking ? 'Bezig met testen…' : 'Test MongoDB-verbinding'}
+            </button>
+            {mongoCheck.result && (
+              <p role="status" className={`text-sm ${mongoCheck.result.ok ? 'text-green-700' : 'text-red-600'}`}>
+                {mongoCheck.result.ok
+                  ? `✓ Verbonden in ${mongoCheck.result.ms} ms (de app gebruikt nu: ${mongoCheck.result.provider})`
+                  : `✗ ${mongoCheck.result.error}`}
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Weergave</p>
