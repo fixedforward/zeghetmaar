@@ -19,6 +19,7 @@ export function useOefenSessie(selectedModel: string, onPractice?: () => void) {
   const [sessionPhrases, setSessionPhrases] = useState<WordEntry[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const engine = usePracticeEngine(selectedModel, 'useOefenSessie', onPractice)
+  const { fetchPromptFor, setPromptImmediate, beginPromptLoading } = engine
 
   // Prompts for the previewed phrases start downloading in the background as
   // soon as the preview list loads, so by the time the user picks one to start
@@ -39,14 +40,14 @@ export function useOefenSessie(selectedModel: string, onPractice?: () => void) {
     const pending = pendingFetches.current.get(phrase.id)
     if (pending) return pending
 
-    const request = engine.fetchPromptFor(phrase).then(text => {
+    const request = fetchPromptFor(phrase).then(text => {
       promptCache.current.set(phrase.id, text)
       pendingFetches.current.delete(phrase.id)
       return text
     })
     pendingFetches.current.set(phrase.id, request)
     return request
-  }, [engine])
+  }, [fetchPromptFor])
 
   const prefetchPrompts = useCallback((phrases: WordEntry[]) => {
     phrases.forEach(phrase => { getOrFetchPrompt(phrase) })
@@ -55,12 +56,12 @@ export function useOefenSessie(selectedModel: string, onPractice?: () => void) {
   const loadPrompt = useCallback((phrase: WordEntry) => {
     const cached = promptCache.current.get(phrase.id)
     if (cached !== undefined) {
-      engine.setPromptImmediate(cached)
+      setPromptImmediate(cached)
       return
     }
-    engine.beginPromptLoading()
-    getOrFetchPrompt(phrase).then(text => engine.setPromptImmediate(text))
-  }, [engine, getOrFetchPrompt])
+    beginPromptLoading()
+    getOrFetchPrompt(phrase).then(text => setPromptImmediate(text))
+  }, [setPromptImmediate, beginPromptLoading, getOrFetchPrompt])
 
   const refreshPreview = useCallback((words: WordEntry[]) => {
     const selected = weightedShuffleArray(words, oefenWeight).slice(0, OEFENSESSIE_SIZE)

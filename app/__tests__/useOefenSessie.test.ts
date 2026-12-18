@@ -171,3 +171,15 @@ describe('oefenWeight', () => {
     expect(oefenWeight(withBeheersing(3, true))).toBeGreaterThan(oefenWeight(withBeheersing(3, false)))
   })
 })
+
+describe('useOefenSessie refreshPreview', () => {
+  it('stays the same function across renders, so the tab effect that calls it does not loop', () => {
+    const { result, rerender } = renderHook(() => useOefenSessie('test-model'))
+    const first = result.current.refreshPreview
+
+    act(() => { result.current.refreshPreview([]) })
+    rerender()
+
+    expect(result.current.refreshPreview).toBe(first)
+  })
+})
