@@ -15,7 +15,7 @@ export interface AppConfig {
       uri: string
       dbName: string
     }
-    // Reads the quiz, article, listening and picture folders on Drive.
+    // Reads the quiz, article, listening and vocabulary folders on Drive.
     serviceAccount: Record<string, unknown>
     googleQuizFolder?: {
       folderId: string
@@ -26,7 +26,7 @@ export interface AppConfig {
     googleListeningFolder?: {
       folderId: string
     }
-    googlePicturesFolder?: {
+    googleVocabularyFolder?: {
       folderId: string
     }
   }

@@ -26,7 +26,7 @@ Additional UX touches: a text-selection popup that sends highlighted text straig
 - **Tailwind CSS v4**
 - **NextAuth v5** — Google OAuth, single allowed-email guard
 - **MongoDB (Atlas)** — the data store (phrases, notes, links, practice days, ...)
-- **Google Drive API** — service-account auth, only used to read the quiz, article, listening and picture folders
+- **Google Drive API** — service-account auth, only used to read the quiz, article and listening folders
 - **Amazon Bedrock** — Claude Haiku 5.5 for the AI features, via `@anthropic-ai/bedrock-sdk`
 - **Vitest** + **Playwright** — unit and end-to-end tests
 
@@ -34,7 +34,7 @@ Additional UX touches: a text-selection popup that sends highlighted text straig
 
 ## Architecture notes
 
-**MongoDB as the data store.** All data (phrases, notes, links, practice days, ...) lives in MongoDB (Atlas), behind the `AppStore` interface that the API routes use. Google Drive is only read for the quiz, article, listening and picture folders, through a service account.
+**MongoDB as the data store.** All data (phrases, notes, links, practice days, ...) lives in MongoDB (Atlas), behind the `AppStore` interface that the API routes use. Google Drive is only read for the quiz, article and listening folders, through a service account.
 
 **Custom hooks over component state.** Business logic lives in `useWords`, `useAiChat`, `usePhrasePractice`, and `useExercises`. Components stay thin and are straightforward to test.
 
@@ -55,7 +55,7 @@ npm run dev   # http://localhost:3000
 1. Create a service account in [Google Cloud Console](https://console.cloud.google.com) → **APIs & Services** → **Credentials**.
 2. Download the JSON key file and store it outside the project (e.g. `~/secrets/zeghetmaar-sa.json`).
 3. Enable the **Google Drive API** in the same project.
-4. Share your Drive folders (quiz, articles, listening, pictures) with the service account email.
+4. Share your Drive folders (quiz, articles, listening) with the service account email.
 5. Create a MongoDB Atlas cluster and copy its connection string (`database.mongodb.uri`).
 
 ### 2 — Google OAuth (login)

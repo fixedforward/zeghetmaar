@@ -2,12 +2,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-const { config, createMock } = vi.hoisted(() => ({
+const { config, createMock, getBedrockMock } = vi.hoisted(() => ({
   config: { aiProviders: {} as { bedrock?: { apiKey: string; region: string } } },
   createMock: vi.fn(),
+  getBedrockMock: vi.fn(),
 }))
 
 vi.mock('@/app/lib/config', () => ({ config }))
+vi.mock('@/app/lib/store', () => ({ store: { settings: { getBedrockAsync: getBedrockMock } } }))
 vi.mock('@anthropic-ai/bedrock-sdk', () => ({
   AnthropicBedrock: vi.fn(function () { return { messages: { create: createMock } } }),
 }))
@@ -23,6 +25,7 @@ function chatRequest(body: Record<string, unknown>): NextRequest {
 beforeEach(() => {
   vi.clearAllMocks()
   config.aiProviders.bedrock = { apiKey: 'bedrock-key', region: 'eu-west-1' }
+  getBedrockMock.mockResolvedValue(null)
   createMock.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Dag!' }] })
 })
 
@@ -38,6 +41,14 @@ describe('POST /api/chat', () => {
       system: 'Vertaal',
       messages: [{ role: 'user', content: 'Bye' }],
     }))
+  })
+
+  it('uses the key saved in Instellingen over the one in config.json', async () => {
+    getBedrockMock.mockResolvedValue({ apiKey: 'saved-key', region: 'us-east-1' })
+
+    await POST(chatRequest({ prompt: 'Vertaal' }))
+
+    expect(AnthropicBedrock).toHaveBeenCalledWith({ apiKey: 'saved-key', awsRegion: 'us-east-1' })
   })
 
   it('uses the default model for an unknown or missing model', async () => {

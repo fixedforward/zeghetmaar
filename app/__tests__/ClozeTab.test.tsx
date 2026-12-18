@@ -6,7 +6,6 @@ import { useCloze } from '../hooks/useCloze'
 import type { WordEntry } from '../types'
 
 vi.mock('../components/PhraseDetailModal', () => ({ PhraseDetailModal: () => null }))
-vi.mock('../hooks/usePictures', () => ({ usePictures: () => ({ pictures: [], loading: false }) }))
 
 const words: WordEntry[] = [
   { id: '1', word: 'wurgcontract', meanings: [{ translation: 'exploitative contract', examples: [] }], updatedAt: '2024-01-01T00:00:00.000Z' },

@@ -16,10 +16,10 @@ import { useLanguageIslands } from './hooks/useLanguageIslands'
 import { useUsefulLinks } from './hooks/useUsefulLinks'
 import { useNotes } from './hooks/useNotes'
 import { usePracticeTracker } from './hooks/usePracticeTracker'
-import { useTabSettings } from './hooks/useTabSettings'
+import { useSettingsModal } from './hooks/useSettingsModal'
 import { useTheme } from './hooks/useTheme'
 import { TAB_LABELS, isTab } from './config/tabs'
-import { chatGptGoalsFor, currentStreak, dailyGoalsFor, mergeDates, wordGoalDates, wordGoalFor } from './lib/dailyGoals'
+import { chatGptGoalsFor, currentStreak, dailyGoalsFor, goalPracticedDays } from './lib/dailyGoals'
 import { todayLocalIso } from './lib/date'
 import { newestWords } from './lib/wordFilters'
 import { SideNav, BottomNav } from './components/AppNav'
@@ -35,6 +35,8 @@ import { ClozeTab } from './components/ClozeTab'
 import { ArtikelenTab } from './components/ArtikelenTab'
 import { LuisterenTab } from './components/LuisterenTab'
 import { TaaleilandenTab } from './components/TaaleilandenTab'
+import { AfbeeldingenTab } from './components/AfbeeldingenTab'
+import { useVocabularyPictures } from './hooks/useVocabularyPictures'
 import { SelectionPopup } from './components/SelectionPopup'
 import { PracticeModal } from './components/PracticeModal'
 import { SettingsModal } from './components/SettingsModal'
@@ -55,11 +57,11 @@ export default function HomeClient() {
   const quizTracker = usePracticeTracker('quiz', !!session)
   const clozeTracker = usePracticeTracker('cloze', !!session)
   const taaleilandenTracker = usePracticeTracker('taaleilanden', !!session)
+  const afbeeldingenTracker = usePracticeTracker('afbeeldingen', !!session)
   const artikelenTracker = usePracticeTracker('artikelen', !!session)
   const luisterenTracker = usePracticeTracker('luisteren', !!session)
   const chatGptTrackers = {
     schrijven: usePracticeTracker('schrijven', !!session),
-    voorzetsels: usePracticeTracker('voorzetsels', !!session),
     actiebeschrijving: usePracticeTracker('actiebeschrijving', !!session),
   }
 
@@ -74,7 +76,8 @@ export default function HomeClient() {
   const languageIslands = useLanguageIslands()
   const usefulLinks = useUsefulLinks()
   const notes = useNotes()
-  const tabSettings = useTabSettings()
+  const vocabularyPictures = useVocabularyPictures()
+  const settingsModal = useSettingsModal()
   const { theme, setTheme } = useTheme()
 
   const selectTab = (tab: Tab) => {
@@ -109,27 +112,21 @@ export default function HomeClient() {
       quizTracker.loadPracticeLog()
       clozeTracker.loadPracticeLog()
       taaleilandenTracker.loadPracticeLog()
+      afbeeldingenTracker.loadPracticeLog()
       artikelenTracker.loadPracticeLog()
       luisterenTracker.loadPracticeLog()
       chatGptTrackers.schrijven.loadPracticeLog()
-      chatGptTrackers.voorzetsels.loadPracticeLog()
       chatGptTrackers.actiebeschrijving.loadPracticeLog()
       quiz.loadPreparedFileIds()
     }
   }, [
     session,
     oefenSessieTracker.loadPracticeLog, quizTracker.loadPracticeLog, clozeTracker.loadPracticeLog,
-    taaleilandenTracker.loadPracticeLog, artikelenTracker.loadPracticeLog, luisterenTracker.loadPracticeLog,
-    chatGptTrackers.schrijven.loadPracticeLog, chatGptTrackers.voorzetsels.loadPracticeLog,
+    taaleilandenTracker.loadPracticeLog, afbeeldingenTracker.loadPracticeLog, artikelenTracker.loadPracticeLog, luisterenTracker.loadPracticeLog,
+    chatGptTrackers.schrijven.loadPracticeLog,
     chatGptTrackers.actiebeschrijving.loadPracticeLog,
     quiz.loadPreparedFileIds,
   ])
-
-  useEffect(() => {
-    if (activeTab !== 'vandaag' && tabSettings.visibleTabs.length > 0 && !tabSettings.visibleTabs.includes(activeTab)) {
-      setActiveTab('vandaag')
-    }
-  }, [tabSettings.visibleTabs, activeTab])
 
   if (!mounted) return null
 
@@ -139,21 +136,19 @@ export default function HomeClient() {
     cloze: clozeTracker.practicedDates,
     oefensessie: oefenSessieTracker.practicedDates,
     taaleilanden: taaleilandenTracker.practicedDates,
+    afbeeldingen: afbeeldingenTracker.practicedDates,
     artikelen: artikelenTracker.practicedDates,
     luisteren: luisterenTracker.practicedDates,
     schrijven: chatGptTrackers.schrijven.practicedDates,
-    voorzetsels: chatGptTrackers.voorzetsels.practicedDates,
     actiebeschrijving: chatGptTrackers.actiebeschrijving.practicedDates,
   }
-  const goals = dailyGoalsFor(practicedDates, tabSettings.visibleTabs, today)
-  const wordGoal = wordGoalFor(words.words, today)
-  const practicedDays = mergeDates([...Object.values(practicedDates), wordGoalDates(words.words)])
+  const goals = dailyGoalsFor(practicedDates, today)
+  const practicedDays = goalPracticedDays(practicedDates)
   const navProps = {
     activeTab,
-    visibleTabs: tabSettings.visibleTabs,
-    doneToday: new Set<Tab>([...goals.filter(g => g.done).map(g => g.tab), ...(wordGoal.done ? ['fraselijst' as const] : [])]),
+    doneToday: new Set<Tab>(goals.filter(g => g.done).map(g => g.tab)),
     onSelect: selectTab,
-    onOpenSettings: tabSettings.open,
+    onOpenSettings: settingsModal.open,
   }
 
   return (
@@ -186,8 +181,6 @@ export default function HomeClient() {
                 practicedDays={practicedDays}
                 recentWords={newestWords(words.words, 4)}
                 onSelect={selectTab}
-                onCheckInListening={luisterenTracker.markPracticedToday}
-                wordGoal={wordGoal}
                 chatGptGoals={chatGptGoalsFor(practicedDates, today)}
                 onCheckInChatGpt={type => chatGptTrackers[type].markPracticedToday()}
                 onCancelChatGpt={type => chatGptTrackers[type].cancelPracticedToday()}
@@ -278,6 +271,19 @@ export default function HomeClient() {
               />
             </ErrorBoundary>
           )}
+          {activeTab === 'afbeeldingen' && (
+            <ErrorBoundary>
+              <AfbeeldingenTab
+                {...vocabularyPictures}
+                isLoggedIn={!!session}
+                tracker={{
+                  practicedDates: afbeeldingenTracker.practicedDates,
+                  onCheckIn: afbeeldingenTracker.markPracticedToday,
+                  onCancelCheckIn: afbeeldingenTracker.cancelPracticedToday,
+                }}
+              />
+            </ErrorBoundary>
+          )}
         </main>
       </div>
       <BottomNav {...navProps} />
@@ -287,7 +293,7 @@ export default function HomeClient() {
       )}
       <PracticeModal {...practice} />
       <SettingsModal
-        {...tabSettings}
+        {...settingsModal}
         activeModel={activeModel}
         setActiveModel={setActiveModel}
         theme={theme}

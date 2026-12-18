@@ -1,10 +1,7 @@
 import type { Tab } from '../types'
 
-// The tabs you can show, hide and order in Instellingen. 'vandaag' isn't one of them:
-// it's the start page and always in the menu.
-export const ALL_TABS: Tab[] = ['quiz', 'oefensessie', 'cloze', 'fraselijst', 'vertaler', 'links', 'herschrijver', 'artikelen', 'luisteren', 'taaleilanden', 'notities']
-
-export const DEFAULT_HIDDEN_TABS: Tab[] = ['vertaler', 'herschrijver']
+// Every tab except 'vandaag', the start page.
+export const ALL_TABS: Tab[] = ['quiz', 'oefensessie', 'cloze', 'fraselijst', 'vertaler', 'links', 'herschrijver', 'artikelen', 'luisteren', 'taaleilanden', 'afbeeldingen', 'notities']
 
 export const TAB_LABELS: Record<Tab, string> = {
   vandaag: 'Vandaag',
@@ -18,6 +15,7 @@ export const TAB_LABELS: Record<Tab, string> = {
   artikelen: 'Artikelen',
   luisteren: 'Luisteren',
   taaleilanden: 'Taaleilanden',
+  afbeeldingen: 'Afbeeldingen',
   notities: 'Notities',
 }
 
@@ -29,18 +27,11 @@ export interface TabGroup {
 
 // The menu's groups. Every tab in ALL_TABS is in exactly one of them.
 export const TAB_GROUPS: TabGroup[] = [
-  { id: 'oefenen', label: 'Oefenen', tabs: ['quiz', 'cloze', 'oefensessie', 'taaleilanden'] },
+  { id: 'oefenen', label: 'Oefenen', tabs: ['quiz', 'cloze', 'oefensessie', 'taaleilanden', 'afbeeldingen'] },
   { id: 'lezen', label: 'Lezen & luisteren', tabs: ['artikelen', 'luisteren'] },
   { id: 'lijsten', label: 'Mijn lijsten', tabs: ['fraselijst', 'notities'] },
   { id: 'hulpmiddelen', label: 'Hulpmiddelen', tabs: ['herschrijver', 'vertaler', 'links'] },
 ]
-
-// Each group with only the tabs that are shown, in the order from Instellingen; a group left empty is dropped.
-export function groupVisibleTabs(visibleTabs: Tab[]): TabGroup[] {
-  return TAB_GROUPS
-    .map(group => ({ ...group, tabs: visibleTabs.filter(tab => group.tabs.includes(tab)) }))
-    .filter(group => group.tabs.length > 0)
-}
 
 export function isTab(value: string): value is Tab {
   return value === 'vandaag' || (ALL_TABS as string[]).includes(value)

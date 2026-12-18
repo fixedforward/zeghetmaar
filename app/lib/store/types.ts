@@ -64,6 +64,18 @@ export interface HardToHearStore {
   deleteAsync(videoName: string, id: string): Promise<HardToHearPhrase[]>
 }
 
+export interface BedrockSettings {
+  apiKey: string
+  region: string
+}
+
+// App settings saved from Instellingen.
+export interface SettingsStore {
+  getBedrockAsync(): Promise<BedrockSettings | null>
+  setBedrockAsync(settings: BedrockSettings): Promise<void>
+  clearBedrockAsync(): Promise<void>
+}
+
 export interface AppStore {
   phrases: PhraseStore
   practiceLog: PracticeLogStore
@@ -77,4 +89,5 @@ export interface AppStore {
   // Newest first.
   notes: ListStore<Note, NoteUpdate, [title: string, text: string]>
   hardToHear: HardToHearStore
+  settings: SettingsStore
 }

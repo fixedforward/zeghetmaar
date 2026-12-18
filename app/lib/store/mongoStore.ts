@@ -5,6 +5,7 @@ import { hasTag, listeningVideoKey, normalizeTags, withoutTag, type MarkedFileKi
 import type { HardToHearPhrase, LanguageIsland, ListeningLink, Note, Phrase, UsefulLink } from '../../types'
 import type {
   AppStore,
+  BedrockSettings,
   HardToHearStore,
   LanguageIslandUpdate,
   ListeningLinkUpdate,
@@ -13,6 +14,7 @@ import type {
   NoteUpdate,
   PhraseStore,
   PracticeLogStore,
+  SettingsStore,
   UsefulLinkUpdate,
 } from './types'
 
@@ -26,6 +28,7 @@ const COLLECTIONS = {
   notes: 'notes',
   hardToHearPhrases: 'hardToHearPhrases',
   counters: 'counters',
+  settings: 'settings',
 } as const
 
 type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS]
@@ -273,6 +276,27 @@ function createHardToHearStore(getDbAsync: GetDbAsync): HardToHearStore {
   return { getAllByVideoAsync, getForVideoAsync, addAsync, deleteAsync }
 }
 
+const BEDROCK_SETTINGS_ID = 'bedrock'
+
+function createSettingsStore(getDbAsync: GetDbAsync): SettingsStore {
+  const settingsAsync = async () => (await getDbAsync()).collection<{ _id: string } & BedrockSettings>(COLLECTIONS.settings)
+
+  async function getBedrockAsync(): Promise<BedrockSettings | null> {
+    const doc = await (await settingsAsync()).findOne({ _id: BEDROCK_SETTINGS_ID })
+    return doc ? { apiKey: doc.apiKey, region: doc.region } : null
+  }
+
+  async function setBedrockAsync({ apiKey, region }: BedrockSettings): Promise<void> {
+    await (await settingsAsync()).replaceOne({ _id: BEDROCK_SETTINGS_ID }, { apiKey, region }, { upsert: true })
+  }
+
+  async function clearBedrockAsync(): Promise<void> {
+    await (await settingsAsync()).deleteOne({ _id: BEDROCK_SETTINGS_ID })
+  }
+
+  return { getBedrockAsync, setBedrockAsync, clearBedrockAsync }
+}
+
 export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
   const now = () => new Date().toISOString()
 
@@ -310,6 +334,7 @@ export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
       update => ({ ...update, updatedAt: now() }),
     ),
     hardToHear: createHardToHearStore(getDbAsync),
+    settings: createSettingsStore(getDbAsync),
   }
 }
 

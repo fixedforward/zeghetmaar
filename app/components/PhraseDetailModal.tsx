@@ -2,16 +2,12 @@ import { useEffect } from 'react'
 import type { useWords } from '../hooks/useWords'
 import { TagsSelect } from './TagsSelect'
 import { MeaningsEditor } from './MeaningsEditor'
-import { usePictures } from '../hooks/usePictures'
-import { findMeaningPictureId } from '../lib/pictures'
-import { MeaningPicture } from './PhrasePicture'
 import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 
 type Props = ReturnType<typeof useWords> & { isLoggedIn: boolean }
 
 export function PhraseDetailModal(words: Props) {
   const entry = words.words.find(w => w.id === words.editId) ?? null
-  const { pictures, loading: picturesLoading } = usePictures(words.isLoggedIn && !!entry)
   const allTags = [...new Set(words.words.flatMap(w => w.tags ?? []))].sort((a, b) =>
     a.localeCompare(b)
   )
@@ -51,13 +47,6 @@ export function PhraseDetailModal(words: Props) {
         </div>
 
         <MeaningsEditor
-          renderPicture={(meaning, index) => (
-            <MeaningPicture
-              fileId={findMeaningPictureId(pictures, words.editWord, meaning.translation, index, words.editPicture ?? entry.picture)}
-              alt={`${words.editWord} — ${meaning.translation}`}
-              loading={picturesLoading}
-            />
-          )}
           meanings={words.editMeanings}
           onChange={words.setEditMeanings}
           word={words.editWord}

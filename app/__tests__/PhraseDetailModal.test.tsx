@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { PhraseDetailModal } from '../components/PhraseDetailModal'
 import type { useWords } from '../hooks/useWords'
 import type { WordEntry } from '../types'
@@ -41,8 +41,6 @@ function buildProps(overrides: Partial<Props> = {}): Props {
     setEditMeanings: vi.fn(),
     editTags: ['sfeer'],
     setEditTags: vi.fn(),
-    editPicture: null,
-    setEditPicture: vi.fn(),
     editLoading: false,
     aiExamplesLoading: false,
     aiTranslationLoading: false,
@@ -64,16 +62,9 @@ function buildProps(overrides: Partial<Props> = {}): Props {
   }
 }
 
-const pictures = [
-  { id: 'pic1', name: 'fiets.png' },
-  { id: 'pic2', name: 'gezellig$cozy.jpg' },
-  { id: 'pic3', name: 'gezellig$pleasant.png' },
-]
-
 describe('PhraseDetailModal', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(pictures) } as Response)
   })
 
   it('renders nothing when editId matches no entry', () => {
@@ -172,55 +163,5 @@ describe('PhraseDetailModal', () => {
 
     fireEvent.click(screen.getByTitle('Beheersing 3'))
     expect(props.setBeheersing).toHaveBeenCalledWith('1', 3)
-  })
-
-  it('automatically displays the picture named after the phrase and meaning', async () => {
-    const props = buildProps()
-    render(<PhraseDetailModal {...props} />)
-
-    await waitFor(() => expect(screen.getByRole('img', { name: 'gezellig — cozy' })).toHaveAttribute('src', '/api/pictures/pic2'))
-    expect(global.fetch).toHaveBeenCalledWith('/api/pictures')
-    expect(props.setEditPicture).not.toHaveBeenCalled()
-    expect(screen.queryByRole('combobox', { name: 'Afbeelding' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/^Gebruik /)).not.toBeInTheDocument()
-  })
-
-  it('shows no image when there is no matching file', async () => {
-    const props = buildProps({ editWord: 'onbekend' })
-    render(<PhraseDetailModal {...props} />)
-
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/pictures'))
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    expect(props.setEditPicture).not.toHaveBeenCalled()
-  })
-
-  it('prefers a meaning-specific picture over the old phrase picture', async () => {
-    const props = buildProps({ editPicture: 'pic1' })
-    render(<PhraseDetailModal {...props} />)
-
-    await waitFor(() => expect(screen.getByRole('img', { name: 'gezellig — cozy' })).toHaveAttribute('src', '/api/pictures/pic2'))
-    expect(screen.queryByRole('combobox', { name: 'Afbeelding' })).not.toBeInTheDocument()
-    expect(props.setEditPicture).not.toHaveBeenCalled()
-  })
-
-  it('shows a separate picture directly below each translation', async () => {
-    render(<PhraseDetailModal {...buildProps({ editMeanings: [
-      { translation: 'cozy', examples: [] },
-      { translation: 'pleasant', examples: [] },
-    ] })} />)
-    for (const [meaning, id] of [['cozy', 'pic2'], ['pleasant', 'pic3']]) {
-      const image = await screen.findByRole('img', { name: `gezellig — ${meaning}` })
-      expect(image).toHaveAttribute('src', `/api/pictures/${id}`)
-      const input = screen.getByDisplayValue(meaning)
-      expect(input.parentElement?.nextElementSibling).toBe(image)
-    }
-  })
-
-  it('shows the saved picture without a picker when logged out', () => {
-    render(<PhraseDetailModal {...buildProps({ isLoggedIn: false, words: [{ ...entry, picture: 'pic1' }] })} />)
-
-    expect(screen.getByRole('img', { name: 'gezellig — cozy' })).toHaveAttribute('src', '/api/pictures/pic1')
-    expect(screen.queryByLabelText('Afbeelding')).not.toBeInTheDocument()
-    expect(global.fetch).not.toHaveBeenCalled()
   })
 })

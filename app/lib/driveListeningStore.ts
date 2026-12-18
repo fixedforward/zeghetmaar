@@ -5,6 +5,7 @@ import { store } from './store'
 import { listeningVideoKey } from './storedData'
 import { readDriveTextFileAsync } from './driveQuizStore'
 import { FOLDER_MIME, listDriveFolderFilesAsync, type DriveFile } from './driveArticleStore'
+import { baseName } from './fileName'
 import { parseSrt } from './srt'
 import type { HardToHearPhrase, HardToHearVideo, ListeningLesson, ListeningTreeFolder } from '../types'
 
@@ -22,10 +23,6 @@ export function isMediaMimeType(mimeType: string | null | undefined): boolean {
 
 export function isPlayableFileName(name: string): boolean {
   return /\.(mp3|mp4)$/i.test(name)
-}
-
-function baseName(fileName: string): string {
-  return fileName.replace(/\.[^.]+$/, '')
 }
 
 // The transcript of `Les 14.mp4` is `Les 14.srt` in the same folder.

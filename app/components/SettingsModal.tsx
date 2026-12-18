@@ -1,8 +1,8 @@
-import { TAB_LABELS } from '../config/tabs'
 import { MODEL_OPTIONS } from '../config/models'
-import type { useTabSettings } from '../hooks/useTabSettings'
+import type { useSettingsModal } from '../hooks/useSettingsModal'
 import { THEME_CHOICES, type ThemeChoice } from '../lib/theme'
-import { useMongoCheck } from '../hooks/useMongoCheck'
+import { useHealthCheck } from '../hooks/useHealthCheck'
+import { BedrockSettings } from './BedrockSettings'
 
 interface SessionLike {
   user?: {
@@ -11,7 +11,7 @@ interface SessionLike {
   }
 }
 
-type Props = ReturnType<typeof useTabSettings> & {
+type Props = ReturnType<typeof useSettingsModal> & {
   activeModel: string
   setActiveModel: (model: string) => void
   theme: ThemeChoice
@@ -22,8 +22,8 @@ type Props = ReturnType<typeof useTabSettings> & {
 }
 
 export function SettingsModal(props: Props) {
-  const { isOpen, close, order, hidden, toggleVisible, moveUp, moveDown, activeModel, setActiveModel, theme, setTheme, session, onSignIn, onSignOut } = props
-  const mongoCheck = useMongoCheck()
+  const { isOpen, close, activeModel, setActiveModel, theme, setTheme, session, onSignIn, onSignOut } = props
+  const mongoCheck = useHealthCheck('/api/health/mongo')
 
   if (!isOpen) return null
 
@@ -116,40 +116,7 @@ export function SettingsModal(props: Props) {
           </select>
         </div>
 
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Tabs</p>
-          <ul className="space-y-1">
-            {order.map((tab, i) => (
-              <li key={tab} className="flex items-center gap-2 border rounded px-2 py-1.5">
-                <input
-                  type="checkbox"
-                  checked={!hidden.has(tab)}
-                  onChange={() => toggleVisible(tab)}
-                  className="shrink-0"
-                />
-                <span className={`flex-1 text-sm ${hidden.has(tab) ? 'text-gray-400' : 'text-gray-800'}`}>
-                  {TAB_LABELS[tab]}
-                </span>
-                <button
-                  onClick={() => moveUp(tab)}
-                  disabled={i === 0}
-                  title="Omhoog"
-                  className="text-gray-400 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed text-xs px-1"
-                >
-                  ↑
-                </button>
-                <button
-                  onClick={() => moveDown(tab)}
-                  disabled={i === order.length - 1}
-                  title="Omlaag"
-                  className="text-gray-400 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed text-xs px-1"
-                >
-                  ↓
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {session && <BedrockSettings />}
       </div>
     </div>
   )

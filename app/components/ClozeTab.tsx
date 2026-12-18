@@ -7,12 +7,9 @@ import { useRevealMarkShortcuts } from '../hooks/useRevealMarkShortcuts'
 import { DayRangeSelect } from './DayRangeSelect'
 import { PracticeCounter } from './PracticeCounter'
 import { PhraseDetailModal } from './PhraseDetailModal'
-import { MeaningPicture } from './PhrasePicture'
 import { CardScratchField } from './CardScratchField'
 import { FocusScreen } from './FocusScreen'
 import { MarkButtons } from './MarkButtons'
-import { usePictures } from '../hooks/usePictures'
-import { findMeaningPictureId } from '../lib/pictures'
 
 type Props = ReturnType<typeof useCloze> & ReturnType<typeof useWords> & {
   isLoggedIn: boolean
@@ -31,7 +28,6 @@ export function ClozeTab(props: Props) {
   const isActive = questions.length > 0
   const total = questions.length
   const done = isActive && currentIndex >= total
-  const { pictures, loading: picturesLoading } = usePictures(isLoggedIn && isActive)
 
   const [daysFilter, setDaysFilter] = useState<DayRange | null>(DEFAULT_DAY_RANGE)
 
@@ -121,18 +117,6 @@ export function ClozeTab(props: Props) {
   const isCorrect = answers[currentIndex]
   const currentEntry = words.find(w => w.id === question.phraseId)
   const meanings = currentEntry?.meanings ?? [{ translation: question.translation, examples: [] }]
-  // Shown on the meaning side of the card: the back normally, the front when reversed.
-  const meaningPicture = (translation: string, index: number, className?: string) => (
-    <MeaningPicture
-      fileId={findMeaningPictureId(pictures, question.word, translation, index, currentEntry?.picture)}
-      alt={`${question.word} — ${translation}`}
-      loading={picturesLoading}
-      className={className}
-    />
-  )
-  // Typen: the picture of the meaning this sentence belongs to, once the answer is checked.
-  const typenPicture = () =>
-    meaningPicture(question.translation, Math.max(0, meanings.findIndex(m => m.translation === question.translation)))
 
   // How many letters the user already got right, starting from the front —
   // a wrong guess breaks the streak, same as the live red/green feedback above.
@@ -216,7 +200,6 @@ export function ClozeTab(props: Props) {
                       {meanings.map((m, i) => (
                         <div key={i}>
                           <p className="text-3xl font-semibold text-gray-900">{m.translation}</p>
-                          {meaningPicture(m.translation, i, 'mx-auto')}
                         </div>
                       ))}
                     </>
@@ -246,7 +229,6 @@ export function ClozeTab(props: Props) {
                     {meanings.map((m, i) => (
                       <div key={i}>
                         <p className="text-2xl font-semibold text-gray-900">{m.translation}</p>
-                        {meaningPicture(m.translation, i, 'mx-auto')}
                         {m.examples[0] && <p className="text-xs text-gray-500 italic">{m.examples[0]}</p>}
                       </div>
                     ))}
@@ -307,7 +289,6 @@ export function ClozeTab(props: Props) {
                 {isCorrect ? '✓ Goed!' : `✗ Fout — het juiste woord was "${question.word}".`}
               </p>
               {question.translation && <p className="text-xs text-gray-500">{question.translation}</p>}
-              {typenPicture()}
               {beheersingButtons}
             </div>
           )}

@@ -1,6 +1,6 @@
 import type { Tab, WordEntry } from '../types'
 import { TAB_LABELS } from '../config/tabs'
-import { weekDates, type ChatGptGoal, type ChatGptGoalType, type DailyGoal, type WordGoal } from '../lib/dailyGoals'
+import { weekDates, type ChatGptGoal, type ChatGptGoalType, type DailyGoal } from '../lib/dailyGoals'
 import { dutchWeekday, formatDutchWeekdayDate } from '../lib/date'
 import { TabIcon } from './TabIcon'
 
@@ -12,22 +12,15 @@ type Props = {
   practicedDays: Set<string>
   recentWords: WordEntry[]
   onSelect: (tab: Tab) => void
-  onCheckInListening: () => void
-  wordGoal: WordGoal
   chatGptGoals: ChatGptGoal[]
   onCheckInChatGpt: (type: ChatGptGoalType) => void
   onCancelChatGpt: (type: ChatGptGoalType) => void
   onSignIn: () => void
 }
 
-function goalDetail(goal: DailyGoal): string | null {
-  if (goal.tab === 'luisteren') return '10 minuten actief luisteren'
-  return null
-}
-
-export function VandaagTab({ isLoggedIn, today, goals, streak, practicedDays, recentWords, onSelect, onCheckInListening, wordGoal, chatGptGoals, onCheckInChatGpt, onCancelChatGpt, onSignIn }: Props) {
-  const goalCount = goals.length + 1 + chatGptGoals.length
-  const doneCount = [...goals, wordGoal, ...chatGptGoals].filter(g => g.done).length
+export function VandaagTab({ isLoggedIn, today, goals, streak, practicedDays, recentWords, onSelect, chatGptGoals, onCheckInChatGpt, onCancelChatGpt, onSignIn }: Props) {
+  const goalCount = goals.length + chatGptGoals.length
+  const doneCount = [...goals, ...chatGptGoals].filter(g => g.done).length
   const next = goals.find(g => !g.done)
 
   return (
@@ -91,11 +84,8 @@ export function VandaagTab({ isLoggedIn, today, goals, streak, practicedDays, re
 
           <section aria-labelledby="dagdoelen" className="space-y-3">
             <h3 id="dagdoelen" className="text-lg font-semibold">Dagdoelen</h3>
-            {goals.length === 0 && <p className="text-sm text-gray-500">Alle tabs met een dagteller staan uit in Instellingen.</p>}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {goals.map(goal => {
-                const detail = goalDetail(goal)
-                return (
+              {goals.map(goal => (
                   <article key={goal.tab} className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className={`w-9 h-9 rounded-lg flex items-center justify-center ${goal.done ? 'bg-green-50 text-green-700' : 'bg-blue-50 text-blue-700'}`}>
@@ -105,11 +95,8 @@ export function VandaagTab({ isLoggedIn, today, goals, streak, practicedDays, re
                         {goal.done ? 'Gedaan' : 'Nog niet'}
                       </span>
                     </div>
-                    <div>
-                      <h4 className="font-semibold">{TAB_LABELS[goal.tab]}</h4>
-                      {detail && <p className="text-sm text-gray-500">{detail}</p>}
-                    </div>
-                    <div className="mt-auto space-y-1">
+                    <h4 className="font-semibold">{TAB_LABELS[goal.tab]}</h4>
+                    <div className="mt-auto">
                       <button
                         type="button"
                         onClick={() => onSelect(goal.tab)}
@@ -120,52 +107,9 @@ export function VandaagTab({ isLoggedIn, today, goals, streak, practicedDays, re
                       >
                         {goal.done ? 'Nog een ronde' : 'Start'}
                       </button>
-                      {goal.tab === 'luisteren' && !goal.done && (
-                        <button type="button" onClick={onCheckInListening} className="w-full min-h-10 text-sm text-blue-700 hover:underline">
-                          Ik heb vandaag geluisterd
-                        </button>
-                      )}
                     </div>
                   </article>
-                )
-              })}
-              <article aria-label="Woorden verzamelen" className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`w-9 h-9 rounded-lg flex items-center justify-center ${wordGoal.done ? 'bg-green-50 text-green-700' : 'bg-blue-50 text-blue-700'}`}>
-                    <TabIcon name="fraselijst" />
-                  </span>
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${wordGoal.done ? 'bg-green-50 text-green-800' : 'bg-orange-50 text-orange-800'}`}>
-                    {wordGoal.done ? 'Gedaan' : 'Nog niet'}
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  <h4 className="font-semibold">Woorden verzamelen</h4>
-                  <p className="text-sm text-gray-500">{wordGoal.added} van {wordGoal.target} nieuwe woorden</p>
-                  <div
-                    role="progressbar"
-                    aria-label="Nieuwe woorden vandaag"
-                    aria-valuemin={0}
-                    aria-valuemax={wordGoal.target}
-                    aria-valuenow={Math.min(wordGoal.added, wordGoal.target)}
-                    className="h-1.5 rounded-full bg-gray-100 overflow-hidden"
-                  >
-                    <div
-                      className={`h-full ${wordGoal.done ? 'bg-green-500' : 'bg-blue-500'}`}
-                      style={{ width: `${Math.min(wordGoal.added / wordGoal.target, 1) * 100}%` }}
-                    />
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelect('fraselijst')}
-                  className={[
-                    'mt-auto w-full min-h-11 rounded-lg text-sm font-semibold',
-                    wordGoal.done ? 'border border-gray-200 text-gray-700 hover:bg-gray-50' : 'bg-blue-700 text-white hover:bg-blue-800',
-                  ].join(' ')}
-                >
-                  {wordGoal.done ? 'Meer toevoegen' : 'Woorden toevoegen'}
-                </button>
-              </article>
+              ))}
               {chatGptGoals.map(goal => (
                 <article key={goal.type} className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4">
                   <div className="flex items-center justify-between gap-2">

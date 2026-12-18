@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { isDriveId } from '@/app/lib/driveArticleStore'
 import { getDriveMediaAsync } from '@/app/lib/driveListeningStore'
-import { isImageMimeType } from '@/app/lib/drivePictureStore'
+import { isImageMimeType } from '@/app/lib/driveVocabularyStore'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return new Response(Readable.toWeb(media.stream) as unknown as ReadableStream<Uint8Array>, { status: 200, headers })
   } catch (err) {
     const status = (err as { response?: { status?: number } }).response?.status
-    console.error('[/api/pictures/[id]] Failed to load picture:', err)
+    console.error('[/api/vocabulary/image/[id]] Failed to load picture:', err)
     return NextResponse.json({ error: 'Kon afbeelding niet laden.' }, { status: status === 404 ? 404 : 500 })
   }
 }

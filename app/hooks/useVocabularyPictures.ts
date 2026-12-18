@@ -1,0 +1,61 @@
+import { useCallback, useRef, useState } from 'react'
+import type { VocabularyPicture, VocabularyTopic } from '../types'
+
+// The meaning of a picture: its .txt text, null when it has none or it failed to load.
+export type PictureText = string | null
+
+export function vocabularyImageUrl(picture: Pick<VocabularyPicture, 'id'>): string {
+  return `/api/vocabulary/image/${picture.id}`
+}
+
+export function useVocabularyPictures() {
+  const [topics, setTopics] = useState<VocabularyTopic[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [texts, setTexts] = useState<Record<string, PictureText>>({})
+  const requested = useRef(false)
+  const requestedTexts = useRef(new Set<string>())
+
+  const loadTopics = useCallback((force = false) => {
+    if (!force && requested.current) return
+    requested.current = true
+    setLoading(true)
+    setError(null)
+    fetch('/api/vocabulary')
+      .then(async res => {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Kon de afbeeldingenmap niet laden.')
+        setTopics(data)
+      })
+      .catch((err: Error) => {
+        console.error('[useVocabularyPictures]', err.message)
+        setError(err.message)
+      })
+      .finally(() => setLoading(false))
+  }, [])
+
+  // Loads each picture's .txt once, in the background.
+  const loadTexts = useCallback((pictures: VocabularyPicture[]) => {
+    for (const picture of pictures) {
+      if (requestedTexts.current.has(picture.id)) continue
+      requestedTexts.current.add(picture.id)
+      if (!picture.textFileId) {
+        setTexts(prev => ({ ...prev, [picture.id]: null }))
+        continue
+      }
+      fetch(`/api/vocabulary/text/${picture.textFileId}`)
+        .then(async res => {
+          const data = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+          setTexts(prev => ({ ...prev, [picture.id]: data.text }))
+        })
+        .catch((err: Error) => {
+          console.error('[useVocabularyPictures] Failed to load text:', err.message)
+          requestedTexts.current.delete(picture.id)
+          setTexts(prev => ({ ...prev, [picture.id]: null }))
+        })
+    }
+  }, [])
+
+  return { topics, loading, error, texts, loadTopics, loadTexts }
+}

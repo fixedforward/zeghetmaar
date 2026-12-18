@@ -82,11 +82,11 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
     })
 
     it('updateAsync with a field set to undefined removes that field', async () => {
-      const { picture: _picture, ...withoutPicture } = await store.phrases.insertAsync(newPhrase('fiets', { picture: 'pic1' }))
+      const { isFavorite: _isFavorite, ...withoutFavorite } = await store.phrases.insertAsync(newPhrase('fiets', { isFavorite: true }))
 
-      await store.phrases.updateAsync(withoutPicture.id, { picture: undefined })
+      await store.phrases.updateAsync(withoutFavorite.id, { isFavorite: undefined })
 
-      expect((await store.phrases.getAllAsync())[0]).toEqual(withoutPicture)
+      expect((await store.phrases.getAllAsync())[0]).toEqual(withoutFavorite)
     })
 
     it('updateAsync with no fields returns the phrase unchanged', async () => {
@@ -412,6 +412,19 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
       const lines = await store.hardToHear.addAsync('Het Journaal', 'Dat zie je wel vaker.', 12.5)
 
       expect(await store.hardToHear.deleteAsync('Het Journaal', 'nope')).toEqual(lines)
+    })
+  })
+
+  describe('settings', () => {
+    it('has no Bedrock settings until they are saved, keeps the last saved ones, and clears them', async () => {
+      expect(await store.settings.getBedrockAsync()).toBeNull()
+
+      await store.settings.setBedrockAsync({ apiKey: 'first', region: 'us-east-1' })
+      await store.settings.setBedrockAsync({ apiKey: 'second', region: 'eu-west-1' })
+      expect(await store.settings.getBedrockAsync()).toEqual({ apiKey: 'second', region: 'eu-west-1' })
+
+      await store.settings.clearBedrockAsync()
+      expect(await store.settings.getBedrockAsync()).toBeNull()
     })
   })
 

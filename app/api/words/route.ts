@@ -1,9 +1,7 @@
-import { NextRequest, NextResponse, after } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { store } from '@/app/lib/store'
 import { isValidObjectId, normalizeMeanings, normalizeTags, normalizeWord, toApiEntry } from '@/app/lib/storedData'
-import { isDriveId } from '@/app/lib/driveArticleStore'
-import { deletePhrasePicturesAsync } from '@/app/lib/drivePictureStore'
 
 export async function GET() {
   try {
@@ -77,7 +75,7 @@ export async function PUT(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
 
-  let body: { id?: unknown; word?: unknown; meanings?: unknown; tags?: unknown; beheersing?: unknown; lastPracticedAt?: unknown; isFavorite?: unknown; picture?: unknown }
+  let body: { id?: unknown; word?: unknown; meanings?: unknown; tags?: unknown; beheersing?: unknown; lastPracticedAt?: unknown; isFavorite?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -136,13 +134,6 @@ export async function PUT(req: NextRequest) {
     update.isFavorite = body.isFavorite
   }
 
-  if (body.picture !== undefined) {
-    if (body.picture !== null && (typeof body.picture !== 'string' || !isDriveId(body.picture))) {
-      return NextResponse.json({ error: 'picture must be a Drive file id or null.' }, { status: 400 })
-    }
-    update.picture = body.picture ?? undefined
-  }
-
   try {
     // Duplicate check: if updating word, ensure no other doc has same normalizedWord
     if (update.normalizedWord) {
@@ -186,14 +177,6 @@ export async function DELETE(req: NextRequest) {
     if (!deleted) {
       return NextResponse.json({ error: 'Word not found.' }, { status: 404 })
     }
-    // Runs after the response is sent; a picture that can't be removed is only logged.
-    after(async () => {
-      try {
-        await deletePhrasePicturesAsync(deleted, await store.phrases.getAllAsync())
-      } catch (err) {
-        console.error('[/api/words] Failed to remove the pictures of a deleted word:', err)
-      }
-    })
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error('[/api/words] Failed to delete word:', err)

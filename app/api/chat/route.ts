@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { DEFAULT_MODEL, isKnownModel } from '@/app/config/models'
-import { config } from '@/app/lib/config'
 import { bedrockChatAsync, createBedrockClient } from '@/app/lib/bedrockChat'
+import { getBedrockConfigAsync } from '@/app/lib/bedrockSettings'
 
 export async function POST(req: NextRequest) {
-  const bedrock = config.aiProviders?.bedrock
-  if (!bedrock) {
-    console.error('[/api/chat] aiProviders.bedrock is missing in app/config.json.')
+  const current = await getBedrockConfigAsync()
+  if (!current) {
+    console.error('[/api/chat] No Bedrock key in Instellingen or aiProviders.bedrock in app/config.json.')
     return NextResponse.json({ error: 'Server misconfiguration: Bedrock is not configured.' }, { status: 500 })
   }
 
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   const selectedModel = model && isKnownModel(model) ? model : DEFAULT_MODEL
   try {
-    const response = await bedrockChatAsync(createBedrockClient(bedrock), selectedModel, prompt, text ?? '')
+    const response = await bedrockChatAsync(createBedrockClient(current.bedrock), selectedModel, prompt, text ?? '')
     console.log(`[/api/chat] Responding with ${selectedModel}`)
     return NextResponse.json({ response })
   } catch (err) {

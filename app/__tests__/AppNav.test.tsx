@@ -5,18 +5,18 @@ import { BottomNav, SideNav } from '../components/AppNav'
 
 const baseProps = (): ComponentProps<typeof SideNav> => ({
   activeTab: 'vandaag',
-  visibleTabs: ['quiz', 'cloze', 'fraselijst', 'luisteren', 'artikelen'],
   doneToday: new Set(['cloze']),
   onSelect: vi.fn(),
   onOpenSettings: vi.fn(),
 })
 
 describe('SideNav', () => {
-  it('shows the shown tabs under their group headings', () => {
+  it('shows every tab under its group heading', () => {
     render(<SideNav {...baseProps()} />)
-    expect(screen.getByText('Oefenen')).toBeTruthy()
-    expect(screen.getByText('Lezen & luisteren')).toBeTruthy()
-    expect(screen.queryByText('Hulpmiddelen')).toBeNull()
+    for (const heading of ['Oefenen', 'Lezen & luisteren', 'Mijn lijsten', 'Hulpmiddelen']) {
+      expect(screen.getByText(heading)).toBeTruthy()
+    }
+    expect(screen.getByRole('button', { name: /Herschrijver/ })).toBeTruthy()
   })
 
   it('marks the open tab and the goals done today', () => {
@@ -45,10 +45,5 @@ describe('BottomNav', () => {
     expect(within(sheet).getByRole('button', { name: /Artikelen/ })).toBeTruthy()
     fireEvent.click(within(sheet).getByText('Instellingen'))
     expect(props.onOpenSettings).toHaveBeenCalledOnce()
-  })
-
-  it('leaves out Oefenen when every practice tab is hidden', () => {
-    render(<BottomNav {...baseProps()} visibleTabs={['fraselijst']} />)
-    expect(screen.queryByRole('button', { name: 'Oefenen' })).toBeNull()
   })
 })

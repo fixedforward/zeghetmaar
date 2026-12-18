@@ -1,11 +1,11 @@
-import type { Tab, WordEntry } from '../types'
+import type { Tab } from '../types'
 import type { PracticeLogType } from './practiceLog'
-import { addDaysIso, localIsoDate } from './date'
+import { addDaysIso } from './date'
 
 type TabLogType = Extract<PracticeLogType, Tab>
 
-// The tabs with a daily counter, in the order the Vandaag page shows them.
-export const DAILY_GOALS: TabLogType[] = ['quiz', 'cloze', 'oefensessie', 'taaleilanden', 'artikelen', 'luisteren']
+// The tabs that are a daily goal, in the order the Vandaag page shows them.
+export const DAILY_GOALS: TabLogType[] = ['taaleilanden', 'afbeeldingen']
 
 export interface DailyGoal {
   tab: TabLogType
@@ -15,11 +15,12 @@ export interface DailyGoal {
 // Exercises I do in ChatGPT, outside the app: only checked in by hand.
 export const CHATGPT_GOALS = [
   { type: 'schrijven', label: 'Schrijfoefening in ChatGPT' },
-  { type: 'voorzetsels', label: 'Voorzetseloefening in ChatGPT' },
   { type: 'actiebeschrijving', label: 'Actiebeschrijvingsoefening in ChatGPT' },
 ] as const satisfies readonly { type: Exclude<PracticeLogType, Tab>; label: string }[]
 
 export type ChatGptGoalType = (typeof CHATGPT_GOALS)[number]['type']
+
+export type GoalDates = Record<TabLogType | ChatGptGoalType, Set<string>>
 
 export interface ChatGptGoal {
   type: ChatGptGoalType
@@ -27,49 +28,22 @@ export interface ChatGptGoal {
   done: boolean
 }
 
-export function chatGptGoalsFor(practicedDates: Record<PracticeLogType, Set<string>>, today: string): ChatGptGoal[] {
+export function chatGptGoalsFor(practicedDates: GoalDates, today: string): ChatGptGoal[] {
   return CHATGPT_GOALS.map(({ type, label }) => ({ type, label, done: practicedDates[type].has(today) }))
 }
 
-// Only the goals of tabs that are shown: a hidden tab isn't a goal.
-export function dailyGoalsFor(practicedDates: Record<PracticeLogType, Set<string>>, visibleTabs: Tab[], today: string): DailyGoal[] {
-  return DAILY_GOALS
-    .filter(tab => visibleTabs.includes(tab))
-    .map(tab => ({ tab, done: practicedDates[tab].has(today) }))
-}
-
-// Collect at least this many new phrases in the Fraselijst every day.
-export const WORD_GOAL_TARGET = 5
-
-export interface WordGoal {
-  added: number
-  target: number
-  done: boolean
-}
-
-function wordsAddedPerDay(words: WordEntry[]): Map<string, number> {
-  const perDay = new Map<string, number>()
-  for (const word of words) {
-    if (word.createdAt === undefined) continue
-    const day = localIsoDate(new Date(word.createdAt))
-    perDay.set(day, (perDay.get(day) ?? 0) + 1)
-  }
-  return perDay
-}
-
-export function wordGoalFor(words: WordEntry[], today: string): WordGoal {
-  const added = wordsAddedPerDay(words).get(today) ?? 0
-  return { added, target: WORD_GOAL_TARGET, done: added >= WORD_GOAL_TARGET }
-}
-
-// The days on which the word goal was reached, so they count toward the streak.
-export function wordGoalDates(words: WordEntry[]): Set<string> {
-  return new Set([...wordsAddedPerDay(words)].filter(([, count]) => count >= WORD_GOAL_TARGET).map(([day]) => day))
+export function dailyGoalsFor(practicedDates: GoalDates, today: string): DailyGoal[] {
+  return DAILY_GOALS.map(tab => ({ tab, done: practicedDates[tab].has(today) }))
 }
 
 // Every day on which at least one goal was done.
 export function mergeDates(dateSets: Set<string>[]): Set<string> {
   return new Set(dateSets.flatMap(dates => [...dates]))
+}
+
+// The days that count toward the streak: only the daily goals, not the other day counters.
+export function goalPracticedDays(practicedDates: GoalDates): Set<string> {
+  return mergeDates([...DAILY_GOALS, ...CHATGPT_GOALS.map(goal => goal.type)].map(type => practicedDates[type]))
 }
 
 // Days in a row with practice, counting back from today. Today not done yet doesn't

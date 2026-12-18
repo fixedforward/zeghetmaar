@@ -1,4 +1,4 @@
-export type Tab = 'vandaag' | 'herschrijver' | 'vertaler' | 'fraselijst' | 'links' | 'quiz' | 'oefensessie' | 'cloze' | 'artikelen' | 'luisteren' | 'taaleilanden' | 'notities'
+export type Tab = 'vandaag' | 'herschrijver' | 'vertaler' | 'fraselijst' | 'links' | 'quiz' | 'oefensessie' | 'cloze' | 'artikelen' | 'luisteren' | 'taaleilanden' | 'notities' | 'afbeeldingen'
 
 export interface QuizFile {
   id: string
@@ -26,8 +26,6 @@ export interface WordEntry {
   beheersing?: 1 | 2 | 3
   lastPracticedAt?: string
   isFavorite?: boolean
-  // Drive file id of an image in the configured pictures folder.
-  picture?: string
   createdAt?: string
   updatedAt: string
 }
@@ -108,15 +106,10 @@ export interface Phrase {
   beheersing?: 1 | 2 | 3
   lastPracticedAt?: string
   isFavorite?: boolean
-  picture?: string
   createdAt: string
   updatedAt: string
 }
 
-export interface PictureFile {
-  id: string
-  name: string
-}
 
 export interface ArticleItem {
   id: string
@@ -164,4 +157,17 @@ export interface ListeningTreeFolder {
   name: string
   folders: ListeningTreeFolder[]
   files: ListeningTreeFile[]
+}
+
+export interface VocabularyPicture {
+  id: string
+  name: string
+  topic: string
+  // The .txt with the same name next to the picture, holding its meaning.
+  textFileId: string | null
+}
+
+export interface VocabularyTopic {
+  name: string
+  pictures: VocabularyPicture[]
 }

@@ -11,7 +11,6 @@ export function toApiEntry(doc: Phrase): WordEntry {
     ...(doc.beheersing !== undefined && { beheersing: doc.beheersing }),
     ...(doc.lastPracticedAt !== undefined && { lastPracticedAt: doc.lastPracticedAt }),
     ...(doc.isFavorite !== undefined && { isFavorite: doc.isFavorite }),
-    ...(doc.picture !== undefined && { picture: doc.picture }),
   }
 }
 
