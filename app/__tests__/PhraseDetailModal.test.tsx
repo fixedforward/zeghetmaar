@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { PhraseDetailModal } from '../components/PhraseDetailModal'
 import type { useWords } from '../hooks/useWords'
 import type { WordEntry } from '../types'
@@ -133,16 +133,34 @@ describe('PhraseDetailModal', () => {
     expect(props.cancelEdit).toHaveBeenCalledTimes(1)
   })
 
-  it('asks for confirmation before deleting, then calls handleDeleteWord', () => {
+  it('asks for confirmation in a separate modal before deleting, then calls handleDeleteWord', () => {
     const props = buildProps()
     const { rerender } = render(<PhraseDetailModal {...props} />)
 
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     fireEvent.click(screen.getByTitle('Verwijderen'))
     expect(props.setDeleteConfirmId).toHaveBeenCalledWith('1')
 
     rerender(<PhraseDetailModal {...props} deleteConfirmId="1" />)
-    fireEvent.click(screen.getByText('Ja'))
+    const dialog = screen.getByRole('alertdialog', { name: 'Frase verwijderen' })
+    expect(dialog).toHaveTextContent('Weet je zeker dat je "gezellig" wilt verwijderen?')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Verwijderen' }))
     expect(props.handleDeleteWord).toHaveBeenCalledWith('1')
+    expect(props.cancelEdit).not.toHaveBeenCalled()
+  })
+
+  it('Escape or Annuleren closes only the confirm modal', () => {
+    const props = buildProps({ deleteConfirmId: '1' })
+    render(<PhraseDetailModal {...props} />)
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(props.setDeleteConfirmId).toHaveBeenCalledWith(null)
+    expect(props.cancelEdit).not.toHaveBeenCalled()
+
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annuleren' }))
+    expect(props.setDeleteConfirmId).toHaveBeenCalledTimes(2)
+    expect(props.cancelEdit).not.toHaveBeenCalled()
+    expect(props.handleDeleteWord).not.toHaveBeenCalled()
   })
 
   it('toggles favorite and sets beheersing for the entry', () => {

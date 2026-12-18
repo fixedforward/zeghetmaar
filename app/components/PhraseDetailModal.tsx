@@ -5,6 +5,7 @@ import { MeaningsEditor } from './MeaningsEditor'
 import { usePictures } from '../hooks/usePictures'
 import { findMeaningPictureId } from '../lib/pictures'
 import { MeaningPicture } from './PhrasePicture'
+import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 
 type Props = ReturnType<typeof useWords> & { isLoggedIn: boolean }
 
@@ -125,35 +126,24 @@ export function PhraseDetailModal(words: Props) {
           </div>
 
           {words.isLoggedIn && (
-            words.deleteConfirmId === entry.id ? (
-              <span className="flex items-center gap-1 text-xs pt-3">
-                <span className="text-gray-600">Verwijderen?</span>
-                <button
-                  onClick={() => words.handleDeleteWord(entry.id)}
-                  disabled={words.deleteLoading}
-                  className="text-red-600 hover:underline font-medium"
-                >
-                  Ja
-                </button>
-                <button
-                  onClick={() => words.setDeleteConfirmId(null)}
-                  className="text-gray-500 hover:underline"
-                >
-                  Nee
-                </button>
-              </span>
-            ) : (
-              <button
-                onClick={() => words.setDeleteConfirmId(entry.id)}
-                className="text-red-400 hover:text-red-600 text-sm pt-3"
-                title="Verwijderen"
-              >
-                ✕ Verwijderen
-              </button>
-            )
+            <button
+              onClick={() => words.setDeleteConfirmId(entry.id)}
+              className="text-red-400 hover:text-red-600 text-sm pt-3"
+              title="Verwijderen"
+            >
+              ✕ Verwijderen
+            </button>
           )}
         </div>
       </div>
+      <ConfirmDeleteModal
+        open={words.deleteConfirmId === entry.id}
+        title="Frase verwijderen"
+        message={`Weet je zeker dat je "${entry.word}" wilt verwijderen? Dit kun je niet ongedaan maken.`}
+        deleting={words.deleteLoading}
+        onConfirm={() => words.handleDeleteWord(entry.id)}
+        onCancel={() => words.setDeleteConfirmId(null)}
+      />
     </div>
   )
 }
