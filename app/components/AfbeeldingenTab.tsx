@@ -1,7 +1,10 @@
 import { useEffect, useState, type ComponentProps } from 'react'
+import type { VocabularyPicture } from '../types'
 import type { useVocabularyPictures } from '../hooks/useVocabularyPictures'
 import { PICTURE_PRACTICE_SIZE_OPTIONS, usePicturePractice } from '../hooks/usePicturePractice'
+import { usePictureUpload } from '../hooks/usePictureUpload'
 import { PicturePractice } from './PicturePractice'
+import { PictureUploadForm } from './PictureUploadForm'
 import { PracticeCounter } from './PracticeCounter'
 
 const ALL_TOPICS = ''
@@ -12,9 +15,11 @@ type Props = ReturnType<typeof useVocabularyPictures> & {
 }
 
 export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
-  const { topics, loading, error, texts, loadTopics, loadTexts } = vocabulary
+  const { topics, loading, error, texts, loadTopics, loadTexts, deletePictureAsync } = vocabulary
   const practice = usePicturePractice(tracker.onCheckIn)
   const [topic, setTopic] = useState(ALL_TOPICS)
+  const [lastRound, setLastRound] = useState<VocabularyPicture[]>([])
+  const upload = usePictureUpload(() => loadTopics(true))
 
   useEffect(() => {
     if (isLoggedIn) loadTopics()
@@ -25,10 +30,28 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
   }
 
   const chosen = topics.filter(t => topic === ALL_TOPICS || t.name === topic).flatMap(t => t.pictures)
-  const start = () => loadTexts(practice.start(chosen))
+  const startWith = (pictures: VocabularyPicture[]) => {
+    setLastRound(pictures)
+    loadTexts(practice.start(pictures))
+  }
+
+  const deleteFromRoundAsync = async (picture: VocabularyPicture) => {
+    const deleteError = await deletePictureAsync(picture)
+    if (deleteError) return deleteError
+    setLastRound(prev => prev.filter(p => p.id !== picture.id))
+    practice.removeCurrent()
+    return null
+  }
 
   if (practice.active) {
-    return <PicturePractice practice={practice} texts={texts} onRestart={start} />
+    return (
+      <PicturePractice
+        practice={practice}
+        texts={texts}
+        onRestart={() => startWith(lastRound)}
+        onDelete={deleteFromRoundAsync}
+      />
+    )
   }
 
   return (
@@ -37,6 +60,7 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
       <p className="text-sm text-gray-500">
         Beschrijf elke afbeelding hardop in het Nederlands, daarna zie je de betekenis uit het .txt-bestand met dezelfde naam ernaast in Drive.
       </p>
+      <PictureUploadForm upload={upload} topicNames={topics.map(t => t.name)} />
       {loading && <p className="text-sm text-gray-400">Afbeeldingen laden…</p>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {!loading && !error && topics.length === 0 && (
@@ -59,7 +83,7 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
               </select>
             </label>
             <button
-              onClick={start}
+              onClick={() => startWith(chosen)}
               disabled={chosen.length === 0}
               className="px-4 py-1.5 text-sm rounded bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50"
             >
@@ -70,9 +94,18 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
             {topics.map(t => {
               const withText = t.pictures.filter(p => p.textFileId).length
               return (
-                <li key={t.name} className="flex justify-between border rounded px-3 py-2 bg-white">
-                  <span className="font-medium text-gray-800">{t.name}</span>
-                  <span className="text-gray-400">{t.pictures.length} afbeeldingen · {withText} met uitleg</span>
+                <li key={t.name}>
+                  <button
+                    type="button"
+                    onClick={() => startWith(t.pictures)}
+                    title={`Oefen ${t.name}`}
+                    className="w-full flex justify-between gap-2 border rounded px-3 py-2 bg-white text-left hover:bg-gray-50 hover:border-blue-300"
+                  >
+                    <span className="font-medium text-gray-800">{t.name}</span>
+                    <span className="text-gray-400">
+                      {t.pictures.length} {t.pictures.length === 1 ? 'afbeelding' : 'afbeeldingen'} · {withText} met uitleg
+                    </span>
+                  </button>
                 </li>
               )
             })}

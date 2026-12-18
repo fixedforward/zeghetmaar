@@ -426,6 +426,18 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
       await store.settings.clearBedrockAsync()
       expect(await store.settings.getBedrockAsync()).toBeNull()
     })
+
+    it('keeps the last Google refresh token per email, whatever the case of the email', async () => {
+      expect(await store.settings.getGoogleRefreshTokenAsync('me@example.com')).toBeNull()
+
+      await store.settings.setGoogleRefreshTokenAsync('Me@Example.com', 'first')
+      await store.settings.setGoogleRefreshTokenAsync('me@example.com', 'second')
+      await store.settings.setBedrockAsync({ apiKey: 'key', region: 'eu-west-1' })
+
+      expect(await store.settings.getGoogleRefreshTokenAsync('ME@example.com')).toBe('second')
+      expect(await store.settings.getGoogleRefreshTokenAsync('other@example.com')).toBeNull()
+      expect(await store.settings.getBedrockAsync()).toEqual({ apiKey: 'key', region: 'eu-west-1' })
+    })
   })
 
   it('a change in one list leaves the other lists alone', async () => {

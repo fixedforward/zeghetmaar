@@ -3,28 +3,46 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Readable } from 'stream'
 import { NextRequest } from 'next/server'
 
-const { authMock, filesListMock, filesGetMock, config } = vi.hoisted(() => ({
+const {
+  authMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, getRefreshTokenMock, bedrockConfigMock, bedrockChatMock, config,
+} = vi.hoisted(() => ({
   authMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
+  filesUpdateMock: vi.fn(),
+  userFilesCreateMock: vi.fn(),
+  getRefreshTokenMock: vi.fn(),
+  bedrockConfigMock: vi.fn(),
+  bedrockChatMock: vi.fn(),
   config: { database: {} as { googleVocabularyFolder?: { folderId: string } } },
 }))
 
 vi.mock('@/auth', () => ({ auth: authMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
-vi.mock('@/app/lib/store', () => ({ store: {} }))
+vi.mock('@/app/lib/store', () => ({ store: { settings: { getGoogleRefreshTokenAsync: getRefreshTokenMock } } }))
 vi.mock('@/app/lib/driveClient', () => ({
-  getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock } }),
+  getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock, update: filesUpdateMock } }),
+  getUserDriveClient: () => ({ files: { create: userFilesCreateMock } }),
 }))
+vi.mock('@/app/lib/bedrockSettings', () => ({ getBedrockConfigAsync: bedrockConfigMock }))
+vi.mock('@/app/lib/bedrockChat', () => ({ bedrockChatAsync: bedrockChatMock, createBedrockClient: () => ({}) }))
 
-import { GET as listTopics } from '../api/vocabulary/route'
-import { GET as getImage } from '../api/vocabulary/image/[id]/route'
+import { GET as listTopics, POST as addPicture } from '../api/vocabulary/route'
+import { POST as describePicture } from '../api/vocabulary/describe/route'
+import { GET as getImage, DELETE as deleteImage } from '../api/vocabulary/image/[id]/route'
 import { GET as getText } from '../api/vocabulary/text/[id]/route'
 
-const withId = (handler: typeof getImage, id: string) =>
+const withId = (handler: typeof getImage | typeof deleteImage, id: string) =>
   handler(new NextRequest(`http://localhost/api/vocabulary/x/${id}`), { params: Promise.resolve({ id }) })
 
 const VALID_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345'
+
+function postForm(handler: (req: NextRequest) => Promise<Response>, fields: Record<string, string>, file: Blob | null = new Blob(['jpg'], { type: 'image/jpeg' })) {
+  const form = new FormData()
+  if (file) form.append('file', file, 'afbeelding.jpg')
+  for (const [key, value] of Object.entries(fields)) form.append(key, value)
+  return handler(new NextRequest('http://localhost/api/vocabulary', { method: 'POST', body: form }))
+}
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -39,7 +57,9 @@ describe('GET /api/vocabulary', () => {
     expect((await listTopics()).status).toBe(401)
     expect((await withId(getImage, VALID_ID)).status).toBe(401)
     expect((await withId(getText, VALID_ID)).status).toBe(401)
+    expect((await withId(deleteImage, VALID_ID)).status).toBe(401)
     expect(filesListMock).not.toHaveBeenCalled()
+    expect(filesUpdateMock).not.toHaveBeenCalled()
   })
 
   it('returns 501 when the folder is not configured', async () => {
@@ -80,6 +100,50 @@ describe('GET /api/vocabulary/image/[id]', () => {
   })
 })
 
+describe('DELETE /api/vocabulary/image/[id]', () => {
+  const FOLDER = 'application/vnd.google-apps.folder'
+
+  function mockFolder() {
+    filesListMock.mockImplementation(({ q }: { q: string }) => Promise.resolve({ data: { files: q.startsWith("'root'")
+      ? [{ id: 'f1', name: 'Keuken', mimeType: FOLDER }, { id: 'bin', name: 'Afvalbak', mimeType: FOLDER }]
+      : [{ id: VALID_ID, name: 'pan.jpg', mimeType: 'image/jpeg' }] } }))
+  }
+
+  it('moves the picture to the Afvalbak', async () => {
+    mockFolder()
+    filesUpdateMock.mockResolvedValue({ data: {} })
+
+    const res = await withId(deleteImage, VALID_ID)
+
+    expect(res.status).toBe(200)
+    expect(filesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: VALID_ID, addParents: 'bin', removeParents: 'f1' }))
+  })
+
+  it('returns 404 for a file that is not a picture in the folder', async () => {
+    mockFolder()
+
+    expect((await withId(deleteImage, 'someOtherFile123')).status).toBe(404)
+    expect(filesUpdateMock).not.toHaveBeenCalled()
+  })
+
+  it('returns 500 when Drive refuses the move', async () => {
+    mockFolder()
+    filesUpdateMock.mockRejectedValue(new Error('insufficientFilePermissions'))
+
+    const res = await withId(deleteImage, VALID_ID)
+
+    expect(res.status).toBe(500)
+    expect((await res.json()).error).toBe('Kon de afbeelding niet naar de Afvalbak verplaatsen.')
+  })
+
+  it('refuses a bad id and an unset folder', async () => {
+    expect((await withId(deleteImage, '../etc')).status).toBe(400)
+
+    config.database = {}
+    expect((await withId(deleteImage, VALID_ID)).status).toBe(501)
+  })
+})
+
 describe('GET /api/vocabulary/text/[id]', () => {
   it('returns the text of a .txt', async () => {
     filesGetMock.mockImplementation(({ fields, alt }: { fields?: string; alt?: string }) =>
@@ -94,5 +158,102 @@ describe('GET /api/vocabulary/text/[id]', () => {
     filesGetMock.mockResolvedValue({ data: { name: 'pan.jpg' } })
 
     expect((await withId(getText, VALID_ID)).status).toBe(415)
+  })
+})
+
+describe('POST /api/vocabulary', () => {
+  const fields = { name: 'kom', topic: 'Keuken', text: 'de kom – the bowl' }
+
+  beforeEach(() => {
+    filesListMock.mockImplementation(({ q }: { q: string }) => Promise.resolve({ data: { files: q.startsWith("'root'")
+      ? [{ id: 'f1', name: 'Keuken', mimeType: 'application/vnd.google-apps.folder' }]
+      : [{ id: 'p1', name: 'pan.jpg', mimeType: 'image/jpeg' }] } }))
+    getRefreshTokenMock.mockResolvedValue('refresh-1')
+    userFilesCreateMock.mockResolvedValue({ data: { id: 'new' } })
+  })
+
+  it('saves the picture and its .txt in the topic folder', async () => {
+    const res = await postForm(addPicture, fields)
+
+    expect(res.status).toBe(200)
+    expect(getRefreshTokenMock).toHaveBeenCalledWith('me@example.com')
+    expect(userFilesCreateMock.mock.calls.map(([args]) => args.requestBody.name)).toEqual(['kom.jpg', 'kom.txt'])
+  })
+
+  it('requires login and a configured folder', async () => {
+    authMock.mockResolvedValueOnce(null)
+    expect((await postForm(addPicture, fields)).status).toBe(401)
+
+    config.database = {}
+    expect((await postForm(addPicture, fields)).status).toBe(501)
+    expect(userFilesCreateMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a bad name, a bad topic, the Afvalbak, no text and no picture', async () => {
+    expect((await postForm(addPicture, { ...fields, name: '../kom' })).status).toBe(400)
+    expect((await postForm(addPicture, { ...fields, topic: '' })).status).toBe(400)
+    expect((await postForm(addPicture, { ...fields, topic: 'afvalbak' })).status).toBe(400)
+    expect((await postForm(addPicture, { ...fields, text: '  ' })).status).toBe(400)
+    expect((await postForm(addPicture, fields, null)).status).toBe(400)
+    expect((await postForm(addPicture, fields, new Blob(['x'], { type: 'image/heic' }))).status).toBe(415)
+    expect(userFilesCreateMock).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 when the name is taken in that topic', async () => {
+    const res = await postForm(addPicture, { ...fields, name: 'pan' })
+
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toContain('pan')
+  })
+
+  it('asks to log in again without a refresh token, or when Google refuses it', async () => {
+    getRefreshTokenMock.mockResolvedValueOnce(null)
+    expect((await postForm(addPicture, fields)).status).toBe(403)
+
+    userFilesCreateMock.mockRejectedValue({ response: { data: { error: 'invalid_grant' } } })
+    const res = await postForm(addPicture, fields)
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toContain('Log uit en weer in')
+  })
+
+  it('returns 500 when Drive fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    userFilesCreateMock.mockRejectedValue(new Error('boom'))
+
+    expect((await postForm(addPicture, fields)).status).toBe(500)
+  })
+})
+
+describe('POST /api/vocabulary/describe', () => {
+  beforeEach(() => {
+    bedrockConfigMock.mockResolvedValue({ bedrock: { apiKey: 'k', region: 'eu-west-1' }, source: 'config' })
+  })
+
+  it('sends the picture to Claude and returns the drafted name and meaning', async () => {
+    bedrockChatMock.mockResolvedValue('naam: kom\nde kom – the bowl')
+
+    const res = await postForm(describePicture, {})
+
+    expect(await res.json()).toEqual({ name: 'kom', text: 'de kom – the bowl' })
+    const content = bedrockChatMock.mock.calls[0][3]
+    expect(content[0]).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: Buffer.from('jpg').toString('base64') } })
+  })
+
+  it('requires login, Bedrock and a picture', async () => {
+    authMock.mockResolvedValueOnce(null)
+    expect((await postForm(describePicture, {})).status).toBe(401)
+
+    bedrockConfigMock.mockResolvedValueOnce(null)
+    expect((await postForm(describePicture, {})).status).toBe(500)
+
+    expect((await postForm(describePicture, {}, null)).status).toBe(400)
+    expect(bedrockChatMock).not.toHaveBeenCalled()
+  })
+
+  it('returns 502 when the AI call fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    bedrockChatMock.mockRejectedValue(new Error('throttled'))
+
+    expect((await postForm(describePicture, {})).status).toBe(502)
   })
 })

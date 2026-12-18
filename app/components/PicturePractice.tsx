@@ -1,18 +1,22 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { VocabularyPicture } from '../types'
 import type { usePicturePractice } from '../hooks/usePicturePractice'
 import { SECONDS_PER_PICTURE } from '../hooks/usePicturePractice'
 import { vocabularyImageUrl, type PictureText } from '../hooks/useVocabularyPictures'
 import { isModalOpen, isTypingTarget } from '../lib/keyboard'
 import { baseName } from '../lib/fileName'
+import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { FocusScreen } from './FocusScreen'
 
 type Props = {
   practice: ReturnType<typeof usePicturePractice>
   texts: Record<string, PictureText>
   onRestart: () => void
+  // Returns the error message, or null when the picture was deleted.
+  onDelete: (picture: VocabularyPicture) => Promise<string | null>
 }
 
-export function PicturePractice({ practice, texts, onRestart }: Props) {
+export function PicturePractice({ practice, texts, onRestart, onDelete }: Props) {
   const { current, revealed, reveal, next } = practice
 
   useEffect(() => {
@@ -62,7 +66,10 @@ export function PicturePractice({ practice, texts, onRestart }: Props) {
   return focusScreen(
     <div className="border rounded-3xl p-4 sm:p-6 bg-white space-y-4">
       <div className="flex items-center justify-between text-sm">
-        <span className="font-medium text-gray-700">{current.topic}</span>
+        <span className="flex items-center gap-3">
+          <span className="font-medium text-gray-700">{current.topic}</span>
+          <DeletePictureButton key={current.id} onDelete={() => onDelete(current)} />
+        </span>
         <span className={revealed ? 'text-gray-400' : practice.secondsLeft <= 10 ? 'text-red-600 font-medium' : 'text-gray-600'}>
           {revealed ? 'Betekenis' : `${practice.secondsLeft} s`}
         </span>
@@ -104,5 +111,26 @@ export function PicturePractice({ practice, texts, onRestart }: Props) {
           </>
         )}
     </div>
+  )
+}
+
+function DeletePictureButton({ onDelete }: { onDelete: () => Promise<string | null> }) {
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const deleteAsync = async () => {
+    setDeleting(true)
+    setError(null)
+    const message = await onDelete()
+    if (!message) return
+    setDeleting(false)
+    setError(message)
+  }
+
+  return (
+    <>
+      <ConfirmDeleteButton onDelete={deleteAsync} deleting={deleting} title="Naar de Afvalbak in Drive" />
+      {error && <span role="alert" className="text-xs text-red-600">{error}</span>}
+    </>
   )
 }

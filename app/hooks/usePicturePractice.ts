@@ -79,9 +79,22 @@ export function usePicturePractice(onPractice?: () => void) {
     startCard()
   }, [current, revealed, index, queue.length, onPractice, startCard])
 
+  // Drops the current picture from the round without counting it, e.g. after it was deleted.
+  const removeCurrent = useCallback(() => {
+    if (!current) return
+    const rest = queue.filter((_, i) => i !== index)
+    setQueue(rest)
+    if (rest.length === 0) return
+    if (index >= rest.length) {
+      setFinished(true)
+      return
+    }
+    startCard()
+  }, [current, queue, index, startCard])
+
   return {
     active, finished, current, cardIndex: index, queueLength: queue.length, revealed,
     secondsLeft: countdown.secondsLeft,
-    size, setSize, start, stop, reveal, next,
+    size, setSize, start, stop, reveal, next, removeCurrent,
   }
 }

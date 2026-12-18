@@ -64,6 +64,40 @@ describe('usePicturePractice', () => {
     expect(localStorage.getItem(PICTURE_PRACTICE_SIZE_STORAGE_KEY)).toBe('1')
   })
 
+  it('removes the current picture without counting it and stays on the same place', () => {
+    const onPractice = vi.fn()
+    const { result } = renderHook(() => usePicturePractice(onPractice))
+    let picked: VocabularyPicture[] = []
+    act(() => { picked = result.current.start(pictures) })
+
+    act(() => { result.current.removeCurrent() })
+
+    expect(result.current.queueLength).toBe(2)
+    expect(result.current.current).toBe(picked[1])
+    expect(result.current.finished).toBe(false)
+    expect(onPractice).not.toHaveBeenCalled()
+  })
+
+  it('finishes when the last picture is removed, and stops when none are left', () => {
+    const { result } = renderHook(() => usePicturePractice())
+    act(() => { result.current.setSize(1) })
+    act(() => { result.current.start(pictures) })
+
+    act(() => { result.current.removeCurrent() })
+    expect(result.current.active).toBe(false)
+
+    act(() => { result.current.setSize(3) })
+    act(() => { result.current.start(pictures) })
+    act(() => { result.current.reveal() })
+    act(() => { result.current.next() })
+    act(() => { result.current.reveal() })
+    act(() => { result.current.next() })
+    act(() => { result.current.removeCurrent() })
+
+    expect(result.current.finished).toBe(true)
+    expect(result.current.queueLength).toBe(2)
+  })
+
   it('does not start without pictures', () => {
     const { result } = renderHook(() => usePicturePractice())
 

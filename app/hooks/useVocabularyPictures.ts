@@ -57,5 +57,22 @@ export function useVocabularyPictures() {
     }
   }, [])
 
-  return { topics, loading, error, texts, loadTopics, loadTexts }
+  // Moves the picture to the Afvalbak in Drive; returns the error message, or null when it worked.
+  const deletePictureAsync = useCallback(async (picture: VocabularyPicture): Promise<string | null> => {
+    try {
+      const res = await fetch(vocabularyImageUrl(picture), { method: 'DELETE' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+    } catch (err) {
+      const message = (err as Error).message
+      console.error('[useVocabularyPictures] Failed to delete picture:', message)
+      return message
+    }
+    setTopics(prev => prev
+      .map(t => ({ ...t, pictures: t.pictures.filter(p => p.id !== picture.id) }))
+      .filter(t => t.pictures.length > 0))
+    return null
+  }, [])
+
+  return { topics, loading, error, texts, loadTopics, loadTexts, deletePictureAsync }
 }

@@ -21,6 +21,17 @@ describe('bedrockChatAsync', () => {
     }))
   })
 
+  it('sends an image with its text as blocks of the user message', async () => {
+    const { client, create } = fakeClient({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'de zon' }] })
+    const content = [
+      { type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: 'abc' } },
+      { type: 'text' as const, text: 'Beschrijf' },
+    ]
+
+    expect(await bedrockChatAsync(client, 'm', 's', content)).toBe('de zon')
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ messages: [{ role: 'user', content }] }))
+  })
+
   it('joins the text blocks and skips thinking blocks', async () => {
     const { client } = fakeClient({
       stop_reason: 'end_turn',

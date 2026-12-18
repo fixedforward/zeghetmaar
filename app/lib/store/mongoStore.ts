@@ -294,7 +294,20 @@ function createSettingsStore(getDbAsync: GetDbAsync): SettingsStore {
     await (await settingsAsync()).deleteOne({ _id: BEDROCK_SETTINGS_ID })
   }
 
-  return { getBedrockAsync, setBedrockAsync, clearBedrockAsync }
+  const googleTokensAsync = async () =>
+    (await getDbAsync()).collection<{ _id: string; refreshToken: string }>(COLLECTIONS.settings)
+  const googleTokenId = (email: string) => `googleDrive:${email.toLowerCase()}`
+
+  async function getGoogleRefreshTokenAsync(email: string): Promise<string | null> {
+    const doc = await (await googleTokensAsync()).findOne({ _id: googleTokenId(email) })
+    return doc?.refreshToken ?? null
+  }
+
+  async function setGoogleRefreshTokenAsync(email: string, refreshToken: string): Promise<void> {
+    await (await googleTokensAsync()).replaceOne({ _id: googleTokenId(email) }, { refreshToken }, { upsert: true })
+  }
+
+  return { getBedrockAsync, setBedrockAsync, clearBedrockAsync, getGoogleRefreshTokenAsync, setGoogleRefreshTokenAsync }
 }
 
 export function createMongoStore(getDbAsync: GetDbAsync): AppStore {

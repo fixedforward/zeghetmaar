@@ -74,6 +74,9 @@ export interface SettingsStore {
   getBedrockAsync(): Promise<BedrockSettings | null>
   setBedrockAsync(settings: BedrockSettings): Promise<void>
   clearBedrockAsync(): Promise<void>
+  // From my last Google login, to write to my Drive as me: the service account has no storage.
+  getGoogleRefreshTokenAsync(email: string): Promise<string | null>
+  setGoogleRefreshTokenAsync(email: string, refreshToken: string): Promise<void>
 }
 
 export interface AppStore {
