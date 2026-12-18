@@ -1,13 +1,12 @@
 import { useState, useCallback } from 'react'
 import type { LanguageIsland } from '../types'
 import { buildChatGptLanguageIslandUrl, buildChatGptLanguageIslandsQuizUrl, openChatGptInBackground } from '../lib/chatgpt'
-import { mergeIslandOptions } from '../lib/languageIslands'
+import { CHATGPT_QUIZ_ISLAND_COUNT, mergeIslandOptions, pickPracticeIslands } from '../lib/languageIslands'
 
 const ISLANDS_URL = '/api/language-islands'
 
 interface IslandsResponse {
   islands: LanguageIsland[]
-  fileId?: string
 }
 
 async function requestIslandsAsync(init: RequestInit | undefined, fallbackError: string): Promise<IslandsResponse> {
@@ -19,7 +18,6 @@ async function requestIslandsAsync(init: RequestInit | undefined, fallbackError:
 
 export function useLanguageIslands() {
   const [islands, setIslands] = useState<LanguageIsland[]>([])
-  const [fileId, setFileId] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -31,10 +29,7 @@ export function useLanguageIslands() {
     setLoading(true)
     setError(null)
     requestIslandsAsync(undefined, 'Kon taaleilanden niet laden.')
-      .then(data => {
-        setIslands(data.islands)
-        setFileId(data.fileId ?? null)
-      })
+      .then(data => setIslands(data.islands))
       .catch((err: Error) => {
         console.error('[useLanguageIslands]', err.message)
         setError(err.message)
@@ -69,9 +64,10 @@ export function useLanguageIslands() {
 
   const askChatGpt = (island: LanguageIsland) => openChatGptInBackground(buildChatGptLanguageIslandUrl(island))
 
-  // A link to the phrase-list file instead of the islands themselves, so the prompt stays short.
+  // Only a few random islands go in the prompt, so the URL stays short.
   const quizWithChatGpt = () => {
-    if (fileId) openChatGptInBackground(buildChatGptLanguageIslandsQuizUrl(fileId))
+    const picked = pickPracticeIslands(islands, CHATGPT_QUIZ_ISLAND_COUNT)
+    if (picked.length > 0) openChatGptInBackground(buildChatGptLanguageIslandsQuizUrl(picked))
   }
 
   const setEnglishAsync = (id: string, english: string) =>

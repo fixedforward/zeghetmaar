@@ -171,14 +171,15 @@ describe('languageIslandPrompt', () => {
 })
 
 describe('languageIslandsQuizPrompt', () => {
-  it('links to the JSON file and asks a question per phrase with the English as hint', () => {
-    const prompt = languageIslandsQuizPrompt('https://drive.google.com/file/d/abc/view?usp=sharing')
+  it('lists each island with its options and asks a question per phrase with the English as hint', () => {
+    const prompt = languageIslandsQuizPrompt([
+      { english: 'See you later', options: ['Tot straks.', 'Tot zo.'] },
+      { english: 'No worries', options: ['Geen zorgen.'] },
+    ])
 
-    expect(prompt).toContain('https://drive.google.com/file/d/abc/view?usp=sharing')
-    expect(prompt).toContain('"languageIslands"')
-    expect(prompt).toContain('sla frases zonder "options" over')
-    expect(prompt).toContain('Kies willekeurig 10 frases')
-    expect(prompt).toContain('voor elke gekozen frase')
+    expect(prompt).toContain('1. See you later\n   - Tot straks.\n   - Tot zo.\n2. No worries\n   - Geen zorgen.')
+    expect(prompt).toContain('voor elke frase, één voor één')
     expect(prompt).toContain('hint de Engelse frase')
+    expect(prompt).not.toContain('drive.google.com')
   })
 })

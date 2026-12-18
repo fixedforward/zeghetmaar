@@ -3,7 +3,6 @@ import { auth } from '@/auth'
 import { store } from '@/app/lib/store'
 import type { LanguageIslandUpdate } from '@/app/lib/store/types'
 import { readJsonBody } from '@/app/lib/requestBody'
-import { config } from '@/app/lib/config'
 
 const UNAUTHORIZED = { error: 'Login om feature te gebruiken.' }
 
@@ -12,10 +11,7 @@ export async function GET() {
   if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
 
   try {
-    return NextResponse.json({
-      islands: await store.languageIslands.getAllAsync(),
-      fileId: config.database.googleJsonFile.googleDriveFileId,
-    })
+    return NextResponse.json({ islands: await store.languageIslands.getAllAsync() })
   } catch (err) {
     console.error('[/api/language-islands] Failed to read islands:', err)
     return NextResponse.json({ error: 'Kon taaleilanden niet laden.' }, { status: 500 })

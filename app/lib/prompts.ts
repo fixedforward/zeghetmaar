@@ -133,16 +133,13 @@ export function languageIslandPrompt(english: string, options: string[]): string
   ].filter(Boolean).join('\n')
 }
 
-const QUIZ_ISLAND_COUNT = 10
-
-export function languageIslandsQuizPrompt(jsonUrl: string): string {
+export function languageIslandsQuizPrompt(islands: { english: string; options: string[] }[]): string {
   return [
-    `Ik leer Nederlands. In dit JSON-bestand staan mijn taaleilanden onder de sleutel "languageIslands": ${jsonUrl}`,
-    'Gebruik alleen "languageIslands" en sla frases zonder "options" over. Per frase staat erin wat ik wil zeggen in het Engels ("english") en mijn Nederlandse manieren om het te zeggen ("options").',
-    `Kies willekeurig ${QUIZ_ISLAND_COUNT} frases (of alle, als er minder zijn), niet gewoon de eerste.`,
-    'Overhoor me: stel me voor elke gekozen frase, één voor één, een korte vraag of situatie in het Nederlands die ik met die frase moet beantwoorden.',
-    'Zet onder elke vraag als hint de Engelse frase ("english"), maar niet de Nederlandse opties.',
-    'Wacht na elke vraag op mijn antwoord. Zeg dan of het goed is en natuurlijk klinkt, noem de opties uit de JSON en verbeter mijn Nederlands waar nodig. Ga daarna door met de volgende vraag.',
+    'Ik leer Nederlands. Dit zijn mijn taaleilanden: per frase wat ik wil zeggen in het Engels, met daaronder mijn Nederlandse manieren om het te zeggen.',
+    islands.map((island, i) => `${i + 1}. ${island.english}\n${island.options.map(o => `   - ${o}`).join('\n')}`).join('\n'),
+    'Overhoor me: stel me voor elke frase, één voor één en in een willekeurige volgorde, een korte vraag of situatie in het Nederlands die ik met die frase moet beantwoorden.',
+    'Zet onder elke vraag als hint de Engelse frase, maar niet de Nederlandse opties.',
+    'Wacht na elke vraag op mijn antwoord. Zeg dan of het goed is en natuurlijk klinkt, noem mijn opties voor die frase en verbeter mijn Nederlands waar nodig. Ga daarna door met de volgende vraag.',
     'Begin meteen met de eerste vraag.',
   ].join('\n')
 }

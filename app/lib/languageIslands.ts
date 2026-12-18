@@ -17,6 +17,8 @@ export function filterIslands<T extends { english: string; options: string[] }>(
   return islands.filter(i => i.english.toLowerCase().includes(q) || i.options.some(o => o.toLowerCase().includes(q)))
 }
 
+export const CHATGPT_QUIZ_ISLAND_COUNT = 10
+
 // Only islands with at least one Dutch option have an answer to show.
 export function pickPracticeIslands<T extends { options: string[] }>(islands: T[], count: number): T[] {
   return shuffleArray(islands.filter(i => i.options.length > 0)).slice(0, count)

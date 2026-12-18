@@ -29,8 +29,8 @@ export function buildChatGptLanguageIslandUrl(island: Pick<LanguageIsland, 'engl
   return `https://chatgpt.com/?q=${encodeURIComponent(languageIslandPrompt(island.english, island.options))}`
 }
 
-export function buildChatGptLanguageIslandsQuizUrl(phraseListFileId: string): string {
-  return `https://chatgpt.com/?q=${encodeURIComponent(languageIslandsQuizPrompt(driveShareUrl(phraseListFileId)))}`
+export function buildChatGptLanguageIslandsQuizUrl(islands: Pick<LanguageIsland, 'english' | 'options'>[]): string {
+  return `https://chatgpt.com/?q=${encodeURIComponent(languageIslandsQuizPrompt(islands))}`
 }
 
 // chatgpt.com blocks being embedded in an iframe (it sends X-Frame-Options / a

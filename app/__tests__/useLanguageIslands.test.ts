@@ -70,16 +70,29 @@ describe('useLanguageIslands', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('quizWithChatGpt opens ChatGPT with a link to the phrase-list file instead of the islands', async () => {
-    global.fetch = vi.fn().mockResolvedValue(ok({ islands: [island], fileId: 'file123' }))
+  it('quizWithChatGpt puts at most 10 random islands with options in the prompt', async () => {
+    const withOptions = Array.from({ length: 12 }, (_, i) => ({ ...island, id: `i${i}`, english: `Phrase ${i}` }))
+    const withoutOptions = { ...island, id: 'empty', english: 'No options yet', options: [] }
+    global.fetch = vi.fn().mockResolvedValue(ok({ islands: [...withOptions, withoutOptions] }))
     const { result } = renderHook(() => useLanguageIslands())
     await act(async () => { result.current.loadIslands() })
 
     result.current.quizWithChatGpt()
 
-    const prompt = new URL(vi.mocked(openChatGptInBackground).mock.calls[0][0]).searchParams.get('q')
-    expect(prompt).toContain('https://drive.google.com/file/d/file123/view?usp=sharing')
-    expect(prompt).not.toContain('See you later')
+    const prompt = new URL(vi.mocked(openChatGptInBackground).mock.calls[0][0]).searchParams.get('q') ?? ''
+    expect(prompt.match(/^\d+\. Phrase \d+$/gm)).toHaveLength(10)
+    expect(prompt).toContain('   - Tot straks.')
+    expect(prompt).not.toContain('No options yet')
+  })
+
+  it('quizWithChatGpt does nothing when no island has options', async () => {
+    global.fetch = vi.fn().mockResolvedValue(ok({ islands: [{ ...island, options: [] }] }))
+    const { result } = renderHook(() => useLanguageIslands())
+    await act(async () => { result.current.loadIslands() })
+
+    result.current.quizWithChatGpt()
+
+    expect(openChatGptInBackground).not.toHaveBeenCalled()
   })
 
   it('quizWithChatGpt does nothing before the islands have loaded', () => {
