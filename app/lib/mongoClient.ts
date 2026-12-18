@@ -5,9 +5,6 @@ const globalForMongo = global as typeof globalThis & { _mongoClientPromise?: Pro
 
 export async function getMongoDbAsync(): Promise<Db> {
   const mongo = config.database.mongodb
-  if (!mongo) {
-    throw new Error('database.mongodb.uri is not configured.')
-  }
   if (!globalForMongo._mongoClientPromise) {
     const promise = new MongoClient(mongo.uri).connect()
     // A failed connect must not stay cached, or the app stays broken until restart.

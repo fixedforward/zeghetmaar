@@ -25,8 +25,8 @@ Additional UX touches: a text-selection popup that sends highlighted text straig
 - **TypeScript** (strict)
 - **Tailwind CSS v4**
 - **NextAuth v5** — Google OAuth, single allowed-email guard
-- **Google Drive API** — service-account auth, Drive file as a lightweight JSON store
-- **MongoDB (Atlas)** — optional second store, picked with `database.provider`
+- **MongoDB (Atlas)** — the data store (phrases, notes, links, practice days, ...)
+- **Google Drive API** — service-account auth, only used to read the quiz, article, listening and picture folders
 - **OpenRouter** — unified API for multiple AI models (swap providers without code changes)
 - **Vitest** + **Playwright** — unit and end-to-end tests
 
@@ -34,9 +34,7 @@ Additional UX touches: a text-selection popup that sends highlighted text straig
 
 ## Architecture notes
 
-**Google Drive as a database.** The word list lives in a JSON file on Google Drive, read and written via a service account. No database to spin up, no migrations, no infra to maintain. Deliberately not scalable — and that's fine for a personal tool. The trade-off is documented openly in the setup guide below. This decision is also made since renting a database increases costs.
-
-MongoDB (Atlas) is now an option next to the Drive file: `database.provider` in the config picks `googleJsonFile` (the default) or `mongodb`. Both sit behind the same `AppStore` interface, so nothing else changes. A copy script (`scripts/copy-store.ts`) moves the data from Drive to Mongo once.
+**MongoDB as the data store.** All data (phrases, notes, links, practice days, ...) lives in MongoDB (Atlas), behind the `AppStore` interface that the API routes use. Google Drive is only read for the quiz, article, listening and picture folders, through a service account.
 
 **Custom hooks over component state.** Business logic lives in `useWords`, `useAiChat`, `usePhrasePractice`, and `useExercises`. Components stay thin and are straightforward to test.
 
@@ -52,12 +50,13 @@ MongoDB (Atlas) is now an option next to the Drive file: `database.provider` in 
 npm run dev   # http://localhost:3000
 ```
 
-### 1 — Google Drive (word list storage)
+### 1 — Google Drive (folders) and MongoDB
 
 1. Create a service account in [Google Cloud Console](https://console.cloud.google.com) → **APIs & Services** → **Credentials**.
 2. Download the JSON key file and store it outside the project (e.g. `~/secrets/zeghetmaar-sa.json`).
 3. Enable the **Google Drive API** in the same project.
-4. Create or upload a JSON array file in Google Drive and share it with the service account email (role: **Editor**). Copy the file ID from the URL.
+4. Share your Drive folders (quiz, articles, listening, pictures) with the service account email.
+5. Create a MongoDB Atlas cluster and copy its connection string (`database.mongodb.uri`).
 
 ### 2 — Google OAuth (login)
 
@@ -73,7 +72,6 @@ Create `app/config.json` (git-ignored):
 {
   "openrouterApiKey": "sk-or-...",
   "googleKeyFile": "/absolute/path/to/your-service-account.json",
-  "googleDriveFileId": "YOUR_FILE_ID",
   "userCreds": {
     "authFile": "/absolute/path/to/userauth.cred.json"
   }
@@ -96,7 +94,6 @@ Alternatively, set the equivalent environment variables — see the table below.
 | Env var | Config key |
 |---------|-----------|
 | `GOOGLE_APPLICATION_CREDENTIALS` | `googleKeyFile` |
-| `GOOGLE_DRIVE_FILE_ID` | `googleDriveFileId` |
 | `USERCREDS_AUTHFILE` | `userCreds.authFile` |
 
 ### Troubleshooting
@@ -105,8 +102,9 @@ Alternatively, set the equivalent environment variables — see the table below.
 |-------|-------------|
 | `ENOENT` / `file not found` | `googleKeyFile` is a relative path — use the full absolute path |
 | `invalid_grant` / `401` | Key file is an OAuth2 client credential, not a service account key |
-| `403 The caller does not have permission` | Drive file not shared with the service account email |
-| `404 File not found` | Wrong `googleDriveFileId`, or file not shared with the service account |
+| `403 The caller does not have permission` | Drive folder not shared with the service account email |
+| `404 File not found` | Wrong folder id, or folder not shared with the service account |
+| App exits at startup | MongoDB ping failed: check `database.mongodb.uri` and the Atlas network access list |
 
 ---
 

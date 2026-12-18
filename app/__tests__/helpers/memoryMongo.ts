@@ -1,5 +1,8 @@
+import { afterAll, beforeAll, beforeEach } from 'vitest'
 import { MongoClient, type Db } from 'mongodb'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
+import { createMongoStore, ensureMongoIndexesAsync } from '../../lib/store/mongoStore'
+import type { AppStore } from '../../lib/store/types'
 
 const TEST_DB_NAME = 'zeghetmaar_test'
 
@@ -23,4 +26,15 @@ export async function stopMemoryMongoAsync(): Promise<void> {
   await server?.stop()
   client = null
   server = null
+}
+
+// Fills the given (mocked) store with a Mongo store on a fresh, empty in-memory database before each test.
+export function useMemoryMongoStore(store: AppStore): void {
+  beforeAll(startMemoryMongoAsync, 120_000)
+  afterAll(stopMemoryMongoAsync)
+  beforeEach(async () => {
+    const db = await getEmptyTestDbAsync()
+    await ensureMongoIndexesAsync(db)
+    Object.assign(store, createMongoStore(async () => db))
+  })
 }

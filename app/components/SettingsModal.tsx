@@ -79,7 +79,7 @@ export function SettingsModal(props: Props) {
             {mongoCheck.result && (
               <p role="status" className={`text-sm ${mongoCheck.result.ok ? 'text-green-700' : 'text-red-600'}`}>
                 {mongoCheck.result.ok
-                  ? `✓ Verbonden in ${mongoCheck.result.ms} ms (de app gebruikt nu: ${mongoCheck.result.provider})`
+                  ? `✓ Verbonden in ${mongoCheck.result.ms} ms`
                   : `✗ ${mongoCheck.result.error}`}
               </p>
             )}

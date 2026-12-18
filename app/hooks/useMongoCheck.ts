@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 export type MongoCheckResult =
-  | { ok: true; ms: number; provider: string }
+  | { ok: true; ms: number }
   | { ok: false; error: string }
 
 export function useMongoCheck() {
@@ -15,7 +15,7 @@ export function useMongoCheck() {
       const res = await fetch('/api/health/mongo')
       const data = await res.json().catch(() => ({}))
       setResult(res.ok && data.ok
-        ? { ok: true, ms: data.ms, provider: data.provider }
+        ? { ok: true, ms: data.ms }
         : { ok: false, error: data.error || `Test mislukt (HTTP ${res.status}).` })
     } catch (err) {
       console.error('[useMongoCheck] Request failed:', err)

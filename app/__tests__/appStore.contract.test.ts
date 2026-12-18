@@ -1,28 +1,12 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
-import { resetFakeDriveFile } from './helpers/fakeDrive'
 import { getEmptyTestDbAsync, startMemoryMongoAsync, stopMemoryMongoAsync } from './helpers/memoryMongo'
-
-vi.mock('../lib/config', () => ({
-  config: { database: { googleJsonFile: { googleDriveFileId: 'file123', serviceAccount: {} } } },
-}))
-vi.mock('../lib/driveClient', async () => {
-  const { fakeDriveClient } = await import('./helpers/fakeDrive')
-  return { getDriveClient: () => fakeDriveClient }
-})
-
-import { driveJsonStore } from '../lib/store/driveJsonStore'
 import { createMongoStore, ensureMongoIndexesAsync } from '../lib/store/mongoStore'
 import type { AppStore } from '../lib/store/types'
 import type { Phrase } from '../types'
 
 // Each entry gives a fresh, empty store. Every store must pass every test below.
 const stores: [name: string, createEmptyStoreAsync: () => Promise<AppStore>][] = [
-  ['googleJsonFile', async () => {
-    // A Drive file without usefulLinks starts with the default links; an empty store has none.
-    resetFakeDriveFile(JSON.stringify({ usefulLinks: [] }))
-    return driveJsonStore
-  }],
   ['mongodb', async () => {
     const db = await getEmptyTestDbAsync()
     await ensureMongoIndexesAsync(db)

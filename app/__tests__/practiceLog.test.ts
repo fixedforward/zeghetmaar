@@ -4,10 +4,6 @@ import {
   isPracticeLogType,
   isoDateToYearDay,
   yearDayToIsoDate,
-  encodeYearBitmap,
-  decodeYearBitmap,
-  propertyKeyForYear,
-  yearFromPropertyKey,
   computeFullStreak,
 } from '../lib/practiceLog'
 
@@ -44,48 +40,6 @@ describe('isoDateToYearDay / yearDayToIsoDate', () => {
 
   it('throws on an invalid date string', () => {
     expect(() => isoDateToYearDay('not-a-date')).toThrow()
-  })
-})
-
-describe('encodeYearBitmap / decodeYearBitmap', () => {
-  it('round-trips a set of days', () => {
-    const days = new Set([0, 1, 42, 200, 365])
-    expect(decodeYearBitmap(encodeYearBitmap(days))).toEqual(days)
-  })
-
-  it('round-trips an empty set', () => {
-    expect(decodeYearBitmap(encodeYearBitmap([]))).toEqual(new Set())
-  })
-
-  it('ignores out-of-range days when encoding', () => {
-    const encoded = encodeYearBitmap([-1, 400, 5])
-    expect(decodeYearBitmap(encoded)).toEqual(new Set([5]))
-  })
-
-  it('produces a base64 string within Drive\'s 124-byte appProperties limit', () => {
-    const allDaysOfYear = Array.from({ length: 366 }, (_, i) => i)
-    const encoded = encodeYearBitmap(allDaysOfYear)
-    expect(encoded.length).toBeLessThan(124)
-  })
-})
-
-describe('propertyKeyForYear / yearFromPropertyKey', () => {
-  it('round-trips a year for a given log type', () => {
-    expect(yearFromPropertyKey('quiz', propertyKeyForYear('quiz', 2026))).toBe(2026)
-  })
-
-  it('keeps different log types in separate namespaces', () => {
-    const oefensessieKey = propertyKeyForYear('oefensessie', 2026)
-    const quizKey = propertyKeyForYear('quiz', 2026)
-
-    expect(oefensessieKey).not.toBe(quizKey)
-    expect(yearFromPropertyKey('quiz', oefensessieKey)).toBeNull()
-    expect(yearFromPropertyKey('oefensessie', quizKey)).toBeNull()
-  })
-
-  it('returns null for keys that are not a practice-log property', () => {
-    expect(yearFromPropertyKey('quiz', 'unrelated_key')).toBeNull()
-    expect(yearFromPropertyKey('quiz', 'practice_quiz_not_a_year')).toBeNull()
   })
 })
 

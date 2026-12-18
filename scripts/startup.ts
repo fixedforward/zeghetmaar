@@ -1,9 +1,8 @@
 /**
- * Startup wrapper: checks MongoDB when it is the configured store, then launches Next.js.
+ * Startup wrapper: checks MongoDB, then launches Next.js.
  * Usage:  tsx scripts/startup.ts dev | start
  */
 import { spawn } from 'child_process'
-import { config } from '../app/lib/config'
 import { closeMongoAsync, getMongoDbAsync } from '../app/lib/mongoClient'
 import { ensureMongoIndexesAsync } from '../app/lib/store/mongoStore'
 
@@ -30,9 +29,7 @@ async function checkMongoAsync() {
 }
 
 async function mainAsync() {
-  if (config.database.provider === 'mongodb') {
-    await checkMongoAsync()
-  }
+  await checkMongoAsync()
 
   const child = spawn('npx', ['next', mode], {
     stdio: 'inherit',

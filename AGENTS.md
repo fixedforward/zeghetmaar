@@ -19,11 +19,10 @@ in mini AI-graded conversations, keep a list of handy links and write personal n
 - **Auth:** Google login via NextAuth (`auth.ts`), restricted to an allowlist of emails.
   Only used to gate writes to the phrase list — reading and the AI tabs work when logged out.
 - **Storage:** all data lives behind the `AppStore` interface (`app/lib/store/types.ts`); routes only use
-  `store` from `app/lib/store`. `database.provider` in the config picks the implementation:
-  `driveJsonStore` (the default: a JSON blob in Google Drive, read/written via a service account,
-  `app/lib/store/driveJsonStore.ts`; the Handige links and the Notities live on the same file as
-  `usefulLinks`, `notes`) or `mongoStore` (MongoDB, e.g. Atlas, `app/lib/store/mongoStore.ts`). The Drive store
-  stays as a rollback for now and goes away later.
+  `store` from `app/lib/store`. The only implementation is `mongoStore` (MongoDB, e.g. Atlas,
+  `app/lib/store/mongoStore.ts`): one collection per kind of data, including the Handige links
+  (`usefulLinks`) and the Notities (`notes`). Google Drive is only used to read the quiz, article,
+  listening and picture folders.
 
 Everything is served from a single Next.js process on a single port.
 
@@ -44,9 +43,9 @@ Everything is served from a single Next.js process on a single port.
 | `app/hooks/usePracticeEngine.ts` | Shared prompt-generation + answer-evaluation for a single phrase, used by both `usePhrasePractice` and `useOefenSessie`; exposes both a stateful `generatePrompt` and a raw `fetchPromptFor` for prefetch-aware callers |
 | `app/hooks/usePhrasePractice.ts` | Practice modal state: generates a prompt, evaluates the user's answer |
 | `app/hooks/useOefenSessie.ts` | Oefensessie tab state: preview/session phrases, navigation, and a prompt cache (`Map` keyed by phrase id, in-flight fetches deduped) that prefetches every previewed phrase's prompt in the background as soon as the preview loads |
-| `app/hooks/useNotes.ts` + `app/components/NotitiesTab.tsx` + `app/api/notes/route.ts` + `app/lib/notes.ts` | Notities tab (key `notities`, under Mijn lijsten): write a note (title optional, ⌘/Ctrl+Enter or Opslaan saves), each a collapsible `<details>` headed by its title or else its first line (`noteHeading`) and last-changed date, edit title and text (`EditableText`, `multiline` for the text: a text area where ⌘/Ctrl+Enter saves) and delete with `ConfirmDeleteButton`; a search box over title and text (`filterNotes`). Stored as `notes` on the phrase-list JSON root, newest first (`store.notes`, an update sets `updatedAt`). The route GET/POST `{ title?, text }`/PUT `{ id, title?, text? }`/DELETE `{ id }` rejects empty text; login required |
+| `app/hooks/useNotes.ts` + `app/components/NotitiesTab.tsx` + `app/api/notes/route.ts` + `app/lib/notes.ts` | Notities tab (key `notities`, under Mijn lijsten): write a note (title optional, ⌘/Ctrl+Enter or Opslaan saves), each a collapsible `<details>` headed by its title or else its first line (`noteHeading`) and last-changed date, edit title and text (`EditableText`, `multiline` for the text: a text area where ⌘/Ctrl+Enter saves) and delete with `ConfirmDeleteButton`; a search box over title and text (`filterNotes`). Stored in the `notes` collection in MongoDB, newest first (`store.notes`, an update sets `updatedAt`). The route GET/POST `{ title?, text }`/PUT `{ id, title?, text? }`/DELETE `{ id }` rejects empty text; login required |
 | `app/hooks/useDriveList.ts` | Shared client state for a Drive-backed list behind a route that returns the whole list on every request: `load` (once), `saveAsync(method, body, fallbackError)` → whether it worked, plus `loading`/`saving`/`error`; used by `useUsefulLinks` and `useNotes` |
-| `app/hooks/useUsefulLinks.ts` + `app/components/HandigeLinksTab.tsx` + `app/api/useful-links/route.ts` | Handige links tab (key `links`): add (name optional, the URL is used then), edit (name and URL, through the shared `app/components/EditableText.tsx` row, also used by Taaleilanden) and delete (`ConfirmDeleteButton`) links. Stored as `usefulLinks` on the phrase-list JSON root, in the order added (`store.usefulLinks`); a Drive file without the key yet starts with `DEFAULT_USEFUL_LINKS` (in `driveJsonStore.ts`) (the "NT2 schrijven" Google Doc). The route GET/POST `{ title?, url }`/PUT `{ id, title?, url? }`/DELETE `{ id }` only accepts http(s) URLs (`parseWebUrl` in `app/lib/url.ts`, also used by `isYouTubeUrl`); login required |
+| `app/hooks/useUsefulLinks.ts` + `app/components/HandigeLinksTab.tsx` + `app/api/useful-links/route.ts` | Handige links tab (key `links`): add (name optional, the URL is used then), edit (name and URL, through the shared `app/components/EditableText.tsx` row, also used by Taaleilanden) and delete (`ConfirmDeleteButton`) links. Stored in the `usefulLinks` collection in MongoDB, in the order added (`store.usefulLinks`). The route GET/POST `{ title?, url }`/PUT `{ id, title?, url? }`/DELETE `{ id }` only accepts http(s) URLs (`parseWebUrl` in `app/lib/url.ts`, also used by `isYouTubeUrl`); login required |
 | `app/hooks/useCloze.ts` | Cloze tab state. The tab only starts `gemengd` sessions now; the hook still supports the single modes it mixes: `typen` (type the missing word, Clozemaster-style) and `kaarten` (Anki-style flip cards built by `buildFlashcards`: `reveal()` then `markAndNext(correct)`; below each card an unchecked text field (`app/components/CardScratchField.tsx`) to type your answer, where Enter flips the card; each phrase produces two shuffled cards with a per-card `reversed` flag for both directions); plus `gemengd`, which shuffles both kinds into one session (each item carries its own `mode`, exposed as `questionMode`, and counts toward that mode's daily counter); a wrong answer is requeued 2–5 cards later in all of them |
 | `app/hooks/useQuiz.ts` | Quiz tab state: file list, pairs, current question, derived score, `jumpTo` |
 | `app/components/*Tab.tsx` | One component per tab (`FraselijstTab`, `HerschrijverTab`, `VertalerTab`, `HandigeLinksTab`, `QuizTab`) |
@@ -74,27 +73,24 @@ Everything is served from a single Next.js process on a single port.
 | `app/api/luisteren/media/[id]/route.ts` | GET handler: streams a Drive video/audio file to `<video>`, passing the browser's `Range` header on to Drive (206 Partial Content) so seeking only downloads what's needed; refuses non-media files (415); login required |
 | `app/api/pictures/route.ts` | GET handler: lists the images (`image/*`) in the `googlePicturesFolder` Drive folder, sorted by name; 501 if the folder isn't configured; login required |
 | `app/api/pictures/[id]/route.ts` | GET handler: streams one Drive image to `<img>` (refuses non-images with 415); login required |
-| `app/api/language-islands/route.ts` | GET/POST `{ english }`/PUT `{ id, english?, options? }`/DELETE `{ id }` for the Taaleilanden (`languageIslands` on the phrase-list JSON root, newest first, via `store.languageIslands`); login required |
+| `app/api/language-islands/route.ts` | GET/POST `{ english }`/PUT `{ id, english?, options? }`/DELETE `{ id }` for the Taaleilanden (`languageIslands` collection in MongoDB, newest first, via `store.languageIslands`); login required |
 | `app/hooks/useLanguageIslands.ts` + `app/components/TaaleilandenTab.tsx` + `app/lib/languageIslands.ts` | Taaleilanden tab (key `taaleilanden`): register a phrase I say a lot, in English (editable afterwards); each one is a collapsible `<details>` with its Dutch options, which I add, edit and remove by hand (both through the shared `app/components/EditableText.tsx` row); a search box (`SearchInput`, matching the English phrase or any option via `filterIslands`) and 10 per page (`Pagination`) (`mergeIslandOptions` keeps existing ones first and skips case-insensitive duplicates). No AI calls: "Vraag ChatGPT" opens ChatGPT asking for natural Dutch ways to say it, listing the options I already have (`languageIslandPrompt`, `buildChatGptLanguageIslandUrl`); "Overhoren met ChatGPT" (next to Oefenen) picks `CHATGPT_QUIZ_ISLAND_COUNT` (10) random islands that have options (`pickPracticeIslands`) and opens ChatGPT with just those in the prompt, so the URL stays short and it works whatever store is used, asking it to quiz me one by one with a Dutch question per phrase and the English phrase as hint (`languageIslandsQuizPrompt`, `buildChatGptLanguageIslandsQuizUrl`); it does nothing when no island has options |
 | `app/hooks/useIslandPractice.ts` + `app/components/IslandPractice.tsx` | Taaleilanden "Oefenen": random islands that have options (`pickPracticeIslands`) as flash cards, as many as picked in the "Aantal" dropdown next to the button (5, 10, 20, 30 or alle; default 10, remembered per device in `localStorage`); the English phrase with a 10 s countdown (the answer shows itself when time is up), an unchecked `CardScratchField`, Space/Enter shows my Dutch options, then Fout/Goed with 1/2; a wrong card comes back 2–5 cards later (`insertLater`); the end shows how many were right the first time and the total time. Marking a card Fout/Goed marks the `taaleilanden` day counter (`PracticeCounter` at the top of the tab) |
 | `app/components/Pagination.tsx` + `app/components/SearchInput.tsx` | Shared ‹ 1 … 5 › page bar (built with `buildPageList` in `app/lib/pagination.ts`, hidden for a single page) and search box with a ✕ clear button, used by Fraselijst and Taaleilanden |
 | `app/components/ConfirmDeleteButton.tsx` | "✕ Verwijderen" with a Ja/Nee confirm, used by Taaleilanden |
 | `app/lib/requeue.ts` | `randomRequeueGap` + `insertLater`: the "wrong answer comes back 2–5 cards later" step shared by Quiz and Cloze |
 | `app/api/health/route.ts` | GET handler: liveness check (no external calls) |
-| `app/api/health/mongo/route.ts` + `app/hooks/useMongoCheck.ts` | GET handler: pings MongoDB through `getMongoDbAsync` (whatever `database.provider` is, so the uri can be checked on Render before switching) and returns `{ ok, ms, provider }`, 501 without `database.mongodb.uri`, 503 with only the error name when the ping fails (never the uri); login required. Instellingen → Database has a "Test MongoDB-verbinding" button for it (logged in only) |
+| `app/api/health/mongo/route.ts` + `app/hooks/useMongoCheck.ts` | GET handler: pings MongoDB through `getMongoDbAsync` and returns `{ ok, ms }`, 503 with only the error name when the ping fails (never the uri); login required. Instellingen → Database has a "Test MongoDB-verbinding" button for it (logged in only) |
 | `app/api/auth/[...nextauth]/route.ts` | NextAuth route handlers |
 | `auth.ts` | NextAuth config: Google provider, allowed-email check, custom error redirect |
-| `app/lib/store/types.ts` + `app/lib/store/index.ts` | The `AppStore` interface: one group per kind of data (`phrases` incl. tag rename/delete, `practiceLog`, `markedFiles`, `listeningLinks`, `languageIslands`, `usefulLinks`, `notes`, `hardToHear`), every method `…Async`, the list groups returning the whole list after a change. `index.ts` exports the `store` that routes use, picked once from `config.database.provider` (`mongodb` → `createMongoStore(getMongoDbAsync)`, otherwise `driveJsonStore`) |
-| `app/lib/store/mongoStore.ts` | `AppStore` on MongoDB: one collection per kind of data (`phrases`, `practiceDays`, `markedFiles`, `listeningLinks`, `languageIslands`, `usefulLinks`, `notes`, `hardToHearPhrases`), `_id` = the item's own id (a UUID string, no ObjectId). Order comes from a `seq` number per item, taken with `$inc` from the `counters` collection, because many phrases share the same `updatedAt` and Drive keeps those in file order (phrases: `updatedAt` desc then `seq` asc; listening links, taaleilanden and notes: newest first; useful links and marked files: order added; hard-to-hear lines: `seconds` then `seq`). A field updated to `undefined` is removed with `$unset`, like `JSON.stringify` drops it on Drive; nothing is stored as `null`. `ensureMongoIndexesAsync` creates the indexes (unique `phrases.normalizedWord`, unique `markedFiles {kind, fileId}`, unique `practiceDays {type, date}`, `hardToHearPhrases {videoKey, seconds}`) and is safe to run twice; `importSnapshotAsync` upserts a whole `StoreSnapshot` by id and sets `seq`/`counters` so every list reads back in the snapshot's order |
-| `app/lib/store/snapshot.ts` | `StoreSnapshot` (every list of the store in one object), `readStoreSnapshotAsync(store)` (reads it through `AppStore`, so it works on either store) and `countSnapshot` (the number per list, used to compare Drive with Mongo) |
+| `app/lib/store/types.ts` + `app/lib/store/index.ts` | The `AppStore` interface: one group per kind of data (`phrases` incl. tag rename/delete, `practiceLog`, `markedFiles`, `listeningLinks`, `languageIslands`, `usefulLinks`, `notes`, `hardToHear`), every method `…Async`, the list groups returning the whole list after a change. `index.ts` exports the `store` that routes use: `createMongoStore(getMongoDbAsync)` |
+| `app/lib/store/mongoStore.ts` | `AppStore` on MongoDB: one collection per kind of data (`phrases`, `practiceDays`, `markedFiles`, `listeningLinks`, `languageIslands`, `usefulLinks`, `notes`, `hardToHearPhrases`), `_id` = the item's own id (a UUID string, no ObjectId). Order comes from a `seq` number per item, taken with `$inc` from the `counters` collection, because many phrases share the same `updatedAt` and they need a stable order (phrases: `updatedAt` desc then `seq` asc; listening links, taaleilanden and notes: newest first; useful links and marked files: order added; hard-to-hear lines: `seconds` then `seq`). A field updated to `undefined` is removed with `$unset`; nothing is stored as `null`. `ensureMongoIndexesAsync` creates the indexes (unique `phrases.normalizedWord`, unique `markedFiles {kind, fileId}`, unique `practiceDays {type, date}`, `hardToHearPhrases {videoKey, seconds}`) and is safe to run twice |
 | `app/lib/mongoClient.ts` | `getMongoDbAsync()`: one `MongoClient` kept on `global`, returns the `dbName` database (throws when `database.mongodb.uri` is missing; a failed connect is not cached); `closeMongoAsync()` for scripts |
-| `scripts/copy-store.ts` | One-off copy from the Drive store to MongoDB, `npx tsx scripts/copy-store.ts [--dry-run]`: reads Drive through `readStoreSnapshotAsync`, prints the counts; `--dry-run` stops there and never contacts Mongo. Otherwise it needs `database.mongodb.uri`, creates the indexes, imports (upsert by id, so running it twice is safe, and it never deletes), then prints Drive and Mongo counts side by side; it warns when Mongo has more, and exits with 1 when Mongo has fewer |
-| `scripts/startup.ts` | What `npm run dev` / `npm start` run: when `database.provider` is `mongodb` it first pings Mongo and runs `ensureMongoIndexesAsync`; if that fails it prints the error and exits with 1, so Next.js doesn't start. With the Drive provider it starts Next.js right away |
-| `app/lib/store/driveJsonStore.ts` | `AppStore` on Google Drive: reads/writes the phrase-list JSON file (`phrases`; `preparedQuizFileIds` / `readArticleIds` for the quiz/article checkboxes; `listeningLinks`; `hardToHearPhrases` keyed by `listeningVideoKey(video name)`: lowercase without spaces, so the lines stay with a video moved to another folder; `languageIslands`; `usefulLinks`; `notes`), and the practice days as `appProperties` on the same file |
+| `scripts/startup.ts` | What `npm run dev` / `npm start` run: it always first pings Mongo and runs `ensureMongoIndexesAsync`; if that fails it prints the error and exits with 1, so Next.js doesn't start |
 | `app/lib/storedData.ts` | Pure helpers shared by routes and stores: `normalizeWord`/`normalizeTags`/`normalizeMeanings`, `toApiEntry`, `isListeningPhrase`, `listeningVideoKey`, `isValidObjectId`, `MarkedFileKind`/`isMarkedFileKind` |
 | `app/lib/driveClient.ts` | `getDriveClient()`: the service-account Drive client every Drive-backed module uses |
 | `app/lib/wordFilters.ts` + `app/components/DayRangeSelect.tsx` | "Toegevoegd" filter shared by Cloze, Quiz (Fraselijst) and Oefensessie: phrases added vandaag–3, 3–7, 7–14 or 14–21 days ago (`from` inclusive, `to` exclusive), or alle; default vandaag–3 |
-| `app/lib/practiceLog.ts` | Pure helpers for the practice counters: log-type namespacing, ISO-date ↔ (year, day-of-year), per-year bitmap encode/decode |
+| `app/lib/practiceLog.ts` | Pure helpers for the practice counters: log-type namespacing, `isValidIsoDate`/`assertValidIsoDate`, ISO-date ↔ (year, day-of-year), `computeFullStreak` |
 | `app/lib/date.ts` | `todayLocalIso()` — today's date as `YYYY-MM-DD` in the browser's local timezone |
 | `app/hooks/usePracticeTracker.ts` | Client state for one practice counter (a `PracticeLogType`): loads/marks practiced days, calls `/api/practice-log/[type]` |
 | `app/components/PracticeCounter.tsx` | "X dagen geoefend" count plus a check-in button that also lets you cancel today's check-in, used in Oefensessie, Quiz, Cloze, Taaleilanden, Artikelen and Luisteren |
@@ -124,13 +120,13 @@ Everything is served from a single Next.js process on a single port.
 | `app/lib/shuffle.ts` | Generic Fisher–Yates `shuffleArray` helper |
 | `app/lib/raceModels.ts` | Races free OpenRouter models against each other with a timeout |
 | `app/lib/apiClient.ts` | Shared `chatRequest` helper for calling `/api/chat` |
-| `app/lib/config.ts` | Loads and validates `app/config.json` (`validateConfig`): `database.provider` defaults to `googleJsonFile` and must be that or `mongodb`; `database.mongodb.uri` is required for `mongodb`, `dbName` defaults to `zeghetmaar` |
+| `app/lib/config.ts` | Loads and validates `app/config.json` (`validateConfig`): `database.mongodb.uri` and `database.serviceAccount` are required, `dbName` defaults to `zeghetmaar`; a leftover `database.provider` is ignored |
 | `app/config/models.ts` | Selectable models (`MODEL_OPTIONS`), free-model list (`GRATIS_MODELS`), default model |
-| `app/config.json` | Optional local config for API key, Drive file ID/service account, and auth secrets (not committed) |
+| `app/config.json` | Optional local config for API key, MongoDB uri, service account, and auth secrets (not committed) |
 | `app/config.example.json` | Example config file — copy to `app/config.json` to use |
 | `next.config.js` | Next.js config with Turbopack root fix |
 
-`public/woordenlijst.json` is no longer used — the phrase list now lives on Google Drive.
+`public/woordenlijst.json` is no longer used — the phrase list now lives in MongoDB.
 
 ## Running the Project
 
@@ -147,33 +143,27 @@ and throws at startup if required fields are missing. There is no environment-va
 fallback for these — `config.json` is required. It must provide:
 
 - `aiProviders.openRouterApiKey` — OpenRouter API key.
-- `database.googleJsonFile.googleDriveFileId` + `.serviceAccount` — Drive file holding the
-  phrase list, and the service-account credentials used to read/write it.
+- `database.mongodb.uri` — MongoDB connection string (e.g. Atlas); `database.mongodb.dbName` is
+  optional (default `zeghetmaar`).
+- `database.serviceAccount` — Google service-account credentials, used to read the Drive folders
+  below and to remove the pictures of deleted phrases.
 - `auth.nextAuthSecret`, `auth.oauth2Providers.google.clientId` / `.clientSecret` /
   `.allowedEmails` — Google OAuth app credentials and the emails allowed to log in.
 
-`googleJsonFile` stays required whichever store is picked: its service account also reads the
-quiz, article, listening and picture folders.
-
 Optional:
 
-- `database.provider` — `"googleJsonFile"` (the default) or `"mongodb"`: which `AppStore` the app uses.
-- `database.mongodb.uri` — MongoDB connection string (e.g. Atlas). Required when the provider is
-  `mongodb`; `scripts/copy-store.ts` reads it too. `database.mongodb.dbName` — database name,
-  default `zeghetmaar`.
-
 - `database.googleQuizFolder.folderId` — Drive folder holding quiz text files, readable
-  by the same service account as above. Enables the Quiz tab; if unset, the app still
+  by the service account (`database.serviceAccount`). Enables the Quiz tab; if unset, the app still
   starts normally and the Quiz tab's file-list endpoint returns a "not configured" error.
 - `database.googleArticlesFolder.folderId` — Drive folder (subfolders allowed) holding
-  articles as Google Docs or `.txt` files, readable by the same service account. Enables
+  articles as Google Docs or `.txt` files, readable by the service account (`database.serviceAccount`). Enables
   the Artikelen tab; if unset, `/api/articles` returns a "not configured" error.
 - `database.googleListeningFolder.folderId` — Drive folder (subfolders allowed) holding
-  .mp3/.mp4 files, each with a `.srt` of the same name next to it, readable by the same
-  service account. Enables the Luisteren tab's Drive tree; if unset, `/api/luisteren/tree`
+  .mp3/.mp4 files, each with a `.srt` of the same name next to it, readable by the
+  service account (`database.serviceAccount`). Enables the Luisteren tab's Drive tree; if unset, `/api/luisteren/tree`
   returns a "not configured" error.
 - `database.googlePicturesFolder.folderId` — Drive folder holding the phrase pictures,
-  readable by the same service account. Pictures are uploaded there by hand (the service
+  readable by the service account (`database.serviceAccount`). Pictures are uploaded there by hand (the service
   account can't create files); if unset, `/api/pictures` returns a "not configured" error.
 
 See `app/config.example.json` for the full shape. The default selectable model is set in
@@ -211,37 +201,31 @@ See `app/config.example.json` for the full shape. The default selectable model i
   rounder and gives `h1`–`h3` (and `.font-display`) a serif. Every bare `border` gets `gray-200`
   in the base layer, in light and dark. Components keep plain Tailwind classes.
 - **Routes only use `store`:** API routes call `store` from `app/lib/store` (the `AppStore` interface in
-  `app/lib/store/types.ts`), never a storage module directly, so the storage can be swapped (e.g. for
-  MongoDB) without touching the routes. `app/__tests__/appStore.contract.test.ts` runs the same behavior
-  tests against every implementation (`describe.each`: both `driveJsonStore` and `mongoStore` run the
-  shared suite); Drive-only details (old file shapes, dropping
-  broken data, the `appProperties` bitmap, not writing when nothing changed) are tested in
-  `driveJsonStore.test.ts`, Mongo-only ones in `mongoStore.test.ts`. The Mongo tests use
+  `app/lib/store/types.ts`), never a storage module directly, so the storage can be swapped
+  without touching the routes. `app/__tests__/appStore.contract.test.ts` runs the same behavior
+  tests against `mongoStore` (today the only implementation), and Mongo-only details are tested in
+  `mongoStore.test.ts`. The route tests for notes, useful links and Taaleilanden run on a real
+  in-memory Mongo through `useMemoryMongoStore(store)` (`app/__tests__/helpers/memoryMongo.ts`). The Mongo tests use
   `mongodb-memory-server-core` (dev dependency), which downloads a `mongod` (~100 MB) on the first test run.
-- **Switching to MongoDB:** copy the data with `scripts/copy-store.ts` (try `--dry-run` first), then set
-  `database.provider` to `mongodb`. Don't edit data between the copy and the switch (the copy can be
-  run again, it is safe). Rollback = set `provider` back to `googleJsonFile`; Drive then misses every
-  change made in Mongo.
 - **Service accounts can't create Drive files:** they have no storage quota of their own
   (Google's API rejects `files.create` outside a Shared Drive with "Service Accounts do not
-  have storage quota"). Every Drive-backed feature must reuse a file the service account
-  already has write access to (the phrase-list file, or a quiz file) rather than creating a
-  new one — see the practice tracker below for how that shapes its storage.
+  have storage quota"). Phrase pictures are
+  therefore uploaded to Drive by hand; the app only reads them and removes the ones of deleted phrases.
 
 ## Tabs
 
 | Tab | Description |
 |---|---|
 | **Vandaag** | The start page: today's daily goals, the streak and this week, and the newest phrases (see `VandaagTab.tsx` above). Not in Instellingen, always in the menu |
-| **Fraselijst** | Personal phrase list backed by Google Drive; add/edit/delete/favorite (login required), tags per phrase picked from a dropdown of existing tags (or typed to create a new one) with a tag filter bar and a "Tags beheren" modal to rename/delete tags across all phrases, collapsible examples, launches phrase practice, and a "ChatGPT" button per entry that opens a ChatGPT popup window with a prompt to explain that word |
+| **Fraselijst** | Personal phrase list stored in MongoDB; add/edit/delete/favorite (login required), tags per phrase picked from a dropdown of existing tags (or typed to create a new one) with a tag filter bar and a "Tags beheren" modal to rename/delete tags across all phrases, collapsible examples, launches phrase practice, and a "ChatGPT" button per entry that opens a ChatGPT popup window with a prompt to explain that word |
 | **Herschrijver** | Paste Dutch text, get AI feedback: likely meaning, errors, and a rewrite suggestion |
 | **Engels → Nederlands** | Translate an English sentence into 2–3 natural Dutch options |
-| **Notities** | My personal notes (title optional, text required), searchable, editable and deletable; stored on Drive; login required |
-| **Handige links** | My own list of handy links (the first is the "NT2 schrijven" Google Doc); add, edit and delete them; stored on Drive, so they sync across devices; login required |
+| **Notities** | My personal notes (title optional, text required), searchable, editable and deletable; stored in MongoDB; login required |
+| **Handige links** | My own list of handy links (the first is the "NT2 schrijven" Google Doc); add, edit and delete them; stored in MongoDB, so they sync across devices; login required |
 | **Artikelen** | Browse a Drive folder of articles (Google Docs / `.txt`, subfolders navigable via a breadcrumb), read one, click "Comprehension controleren" (below the article) to open ChatGPT with the whole article and a request for 7 comprehension questions, each with the rough paragraph that holds the answer and 1–3 new/difficult words from the text to use in my answer, and select text to open a ChatGPT explanation (the whole article is sent along as context) or add it to the Fraselijst via a modal (`AddPhraseModal`, prefilled through `useWords`'s `startAddWord`); login required |
 | **Cloze** | Fill-in-the-blank and flashcards on the Fraselijst, in one mixed session ("Start gemengd"): typen questions (type the missing word in an example sentence, letter hints, the meaning's picture after checking) and Anki-style cards (phrase on the front, click/Space flips it to its meanings, then self-mark Goed/Fout with 1/2; any phrase with a meaning qualifies; both frase → vertaling and vertaling → frase; an unchecked answer field below the card) shuffled together. One daily counter (`cloze`) |
 | **Luisteren** | Shows a daily goal (listen 10 minutes a day) with its own day counter (`luisteren`), checked in by hand here or on Vandaag. A "▶ Verder kijken: <naam>" button opens the last video opened on the player page (`useLastVideo` in `app/hooks/useLastVideo.ts`: `TranscriptPlayer` saves it in `localStorage` once the video has loaded, so per device; hidden until one was opened). A "Moeilijk te verstaan oefenen" link opens `/luisteren-oefenen`, where the saved hard-to-hear lines can be practiced per video. A Drive tree (`googleListeningFolder`) lists the .mp3/.mp4 files; clicking one opens the player page with its same-name `.srt` as a synced transcript. Save YouTube links (stored on Drive, so they sync across devices) and click one to open the video, starting where you left off if you filled that in; note words/phrases per video and import them into the Fraselijst; login required |
-| **Taaleilanden** | My most-used phrases (typed in English), each a collapsible list of Dutch ways to say it that I add and edit by hand, with a "Vraag ChatGPT" button for ideas, and an "Oefenen" round of random ones against the clock (5, 10, 20, 30 or all); stored on Drive; login required |
+| **Taaleilanden** | My most-used phrases (typed in English), each a collapsible list of Dutch ways to say it that I add and edit by hand, with a "Vraag ChatGPT" button for ideas, and an "Oefenen" round of random ones against the clock (5, 10, 20, 30 or all); stored in MongoDB; login required |
 | **Quiz** | Flashcard self-check on sentences from a `.txt` file in a configured Drive folder; login required |
 
 ## Phrase Practice
@@ -290,15 +274,10 @@ counter.
 they're only checked in by hand), and the Vandaag page reads all of them; each independently loading/marking/canceling via `GET`/`POST`/`DELETE
 /api/practice-log/[type]` (login-gated).
 
-Storage needed to sync across devices without a new Drive file (service accounts can't
-create one — see Important Design Decisions), so practiced days are encoded as a per-year
-bitmap and stored as `appProperties` directly on the existing phrase-list Drive file, one
-key per log type per year: `practice_oefensessie_2026` / `practice_quiz_2026` → a base64'd
-46-byte bitmap, one bit per day-of-year. That keeps the whole history well under Drive's
-124-byte-per-property limit (`app/lib/practiceLog.ts` has the encode/decode and log-type
-namespacing; `driveJsonStore.ts`'s `store.practiceLog` methods read/write it, each taking a
-`PracticeLogType` first argument). On MongoDB (`mongoStore`) the days are plain `{ type, date }`
-documents in `practiceDays`; the bitmap is Drive-only.
+Practiced days are stored in MongoDB, one document per type and date (`{ type, date }`) in the
+`practiceDays` collection, with a unique index on `{ type, date }` (`store.practiceLog` methods in
+`mongoStore.ts`, each taking a `PracticeLogType` first argument; `app/lib/practiceLog.ts` has the
+log types and the date helpers).
 
 ## Logging
 

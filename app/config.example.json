@@ -3,28 +3,23 @@
     "openRouterApiKey": "sk-or-..."
   },
   "database": {
-    "provider": "googleJsonFile",
     "mongodb": {
-      "_comment": "used when database.provider is \"mongodb\" (the other option is \"googleJsonFile\", the default), and read by scripts/copy-store.ts",
+      "_comment": "required: the app's data store",
       "uri": "mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority",
       "dbName": "zeghetmaar"
     },
-    "googleJsonFile": {
-      "enabled": true,
-      "googleDriveFileId": "<your-drive-file-id>",
-      "serviceAccount": {
-        "type": "service_account",
-        "project_id": "...",
-        "private_key_id": "...",
-        "private_key": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n",
-        "client_email": "...@....iam.gserviceaccount.com",
-        "client_id": "...",
-        "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-        "token_uri": "https://oauth2.googleapis.com/token",
-        "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
-        "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/...%40....iam.gserviceaccount.com",
-        "universe_domain": "googleapis.com"
-      }
+    "serviceAccount": {
+      "type": "service_account",
+      "project_id": "...",
+      "private_key_id": "...",
+      "private_key": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n",
+      "client_email": "...@....iam.gserviceaccount.com",
+      "client_id": "...",
+      "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+      "token_uri": "https://oauth2.googleapis.com/token",
+      "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+      "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/...%40....iam.gserviceaccount.com",
+      "universe_domain": "googleapis.com"
     },
     "googleQuizFolder": {
       "_comment": "optional — enables the Quiz tab; folder holding quiz text files, readable by the service account above",

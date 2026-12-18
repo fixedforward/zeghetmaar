@@ -1,23 +1,17 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 
-interface GoogleJsonFile {
-  enabled: boolean
-  googleDriveFileId: string
-  serviceAccount: Record<string, unknown>
-}
-
 export interface AppConfig {
   aiProviders: {
     openRouterApiKey: string
   }
   database: {
-    provider: 'googleJsonFile' | 'mongodb'
-    googleJsonFile: GoogleJsonFile
-    mongodb?: {
+    mongodb: {
       uri: string
       dbName: string
     }
+    // Reads the quiz, article, listening and picture folders on Drive.
+    serviceAccount: Record<string, unknown>
     googleQuizFolder?: {
       folderId: string
     }
@@ -51,13 +45,9 @@ export function validateConfig(raw: Record<string, unknown>): AppConfig {
   if (!ai?.openRouterApiKey) missing.push('aiProviders.openRouterApiKey')
 
   const db = raw.database as Record<string, unknown> | undefined
-  const gj = db?.googleJsonFile as Record<string, unknown> | undefined
-  if (!gj) {
-    missing.push('database.googleJsonFile')
-  } else {
-    if (!gj.googleDriveFileId) missing.push('database.googleJsonFile.googleDriveFileId')
-    if (!gj.serviceAccount) missing.push('database.googleJsonFile.serviceAccount')
-  }
+  const mongo = db?.mongodb as Record<string, unknown> | undefined
+  if (!mongo?.uri) missing.push('database.mongodb.uri')
+  if (!db?.serviceAccount) missing.push('database.serviceAccount')
 
   const auth = raw.auth as Record<string, unknown> | undefined
   if (!auth) {
@@ -74,24 +64,14 @@ export function validateConfig(raw: Record<string, unknown>): AppConfig {
     }
   }
 
-  const provider = db?.provider ?? 'googleJsonFile'
-  if (provider !== 'googleJsonFile' && provider !== 'mongodb') {
-    throw new Error(`database.provider must be "googleJsonFile" or "mongodb", got ${JSON.stringify(provider)}`)
-  }
-
-  const mongo = db?.mongodb as Record<string, unknown> | undefined
-  if (provider === 'mongodb' && !mongo?.uri) missing.push('database.mongodb.uri')
-
   if (missing.length > 0) {
     throw new Error(`config.json is missing required fields: ${missing.join(', ')}`)
   }
 
-  const database = { ...(db as object), provider } as AppConfig['database']
-  if (mongo?.uri) {
-    database.mongodb = { uri: mongo.uri as string, dbName: (mongo.dbName as string | undefined) || 'zeghetmaar' }
-  } else {
-    delete database.mongodb
-  }
+  const database = {
+    ...(db as object),
+    mongodb: { uri: mongo!.uri as string, dbName: (mongo!.dbName as string | undefined) || 'zeghetmaar' },
+  } as AppConfig['database']
 
   return { ...raw, database } as unknown as AppConfig
 }
