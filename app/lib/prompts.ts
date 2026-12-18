@@ -139,6 +139,7 @@ export function languageIslandsQuizPrompt(islands: { english: string; options: s
     islands.map((island, i) => `${i + 1}. ${island.english}\n${island.options.map(o => `   - ${o}`).join('\n')}`).join('\n'),
     'Overhoor me: stel me voor elke frase, één voor één en in een willekeurige volgorde, een korte vraag of situatie in het Nederlands die ik met die frase moet beantwoorden.',
     'Zet onder elke vraag als hint de Engelse frase, maar niet de Nederlandse opties.',
-    'Wacht na elke vraag op mijn antwoord. Creeer een tabel als antwoord met 3 kolommen: Mijn antwoord, of het juist of fout is, en natuurlijker herformulering, en je feedback (correct of niet, en waarom).',
+    'Wacht na elke vraag op mijn antwoord. Geef dan een tabel met 4 kolommen: mijn antwoord, juist of fout, een natuurlijkere herformulering, en je feedback (waarom het goed of fout is). Ga daarna door met de volgende vraag.',
+    'Begin meteen met de eerste vraag.',
   ].join('\n')
 }
