@@ -1,6 +1,6 @@
-// A wrong answer comes back a few cards later (2-5 others in between) instead of in a separate retry round.
-export function randomRequeueGap(): number {
-  return 2 + Math.floor(Math.random() * 4)
+// A wrong answer comes back a few cards later (min-max others in between, 2-5 by default) instead of in a separate retry round.
+export function randomRequeueGap(min = 2, max = 5): number {
+  return min + Math.floor(Math.random() * (max - min + 1))
 }
 
 export function insertLater<T>(items: T[], afterIndex: number, gap: number, item: T): T[] {

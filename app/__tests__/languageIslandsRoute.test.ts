@@ -52,6 +52,18 @@ describe('/api/language-islands', () => {
     expect(await store.languageIslands.getAllAsync()).toEqual(islands)
   })
 
+  it('POST saves the options too, trimmed, without empty ones or duplicates', async () => {
+    const { islands } = await (await POST(request('POST', { english: 'See you later', options: [' Tot straks. ', '', 'tot straks.', 'Doei!'] }))).json()
+
+    expect(islands[0]).toMatchObject({ english: 'See you later', options: ['Tot straks.', 'Doei!'] })
+  })
+
+  it('POST rejects options that are not a list of strings', async () => {
+    expect((await POST(request('POST', { english: 'Hi', options: 'Hoi' }))).status).toBe(400)
+    expect((await POST(request('POST', { english: 'Hi', options: [1] }))).status).toBe(400)
+    expect(await store.languageIslands.getAllAsync()).toEqual([island])
+  })
+
   it('POST rejects an empty phrase', async () => {
     expect((await POST(request('POST', { english: '  ' }))).status).toBe(400)
     expect(await store.languageIslands.getAllAsync()).toEqual([island])

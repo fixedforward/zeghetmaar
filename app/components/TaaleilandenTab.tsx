@@ -6,9 +6,13 @@ import { EditableText } from './EditableText'
 import { Pagination } from './Pagination'
 import { SearchInput } from './SearchInput'
 import { filterIslands } from '../lib/languageIslands'
-import { PRACTICE_SIZE_OPTIONS, useIslandPractice } from '../hooks/useIslandPractice'
+import { useIslandPractice } from '../hooks/useIslandPractice'
 import { IslandPractice } from './IslandPractice'
+import { IslandQuiz } from './IslandQuiz'
+import { useIslandQuiz } from '../hooks/useIslandQuiz'
 import { PracticeCounter } from './PracticeCounter'
+import { AddIslandForm } from './AddIslandForm'
+import { IslandPracticeModal } from './IslandPracticeModal'
 
 type Islands = ReturnType<typeof useLanguageIslands>
 
@@ -87,10 +91,12 @@ function IslandCard({ island, islands }: { island: LanguageIsland; islands: Isla
 }
 
 export function TaaleilandenTab({ isLoggedIn, tracker, ...islands }: Props) {
-  const [english, setEnglish] = useState('')
+  const [showAddForm, setShowAddForm] = useState(false)
+  const [showPracticeChoice, setShowPracticeChoice] = useState(false)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const practice = useIslandPractice(tracker.onCheckIn)
+  const quiz = useIslandQuiz(practice.size, tracker.onCheckIn)
   const { loadIslands } = islands
 
   useEffect(() => {
@@ -112,61 +118,40 @@ export function TaaleilandenTab({ isLoggedIn, tracker, ...islands }: Props) {
     return <IslandPractice practice={practice} onRestart={() => practice.start(islands.islands)} />
   }
 
-  const add = async () => {
-    if (!english.trim()) return
-    if (await islands.addIslandAsync(english.trim())) setEnglish('')
+  if (quiz.active) {
+    return <IslandQuiz quiz={quiz} onRestart={() => quiz.start(islands.islands)} />
   }
 
   return (
     <div className="space-y-4">
       <PracticeCounter {...tracker} />
-      <p className="text-sm text-gray-500">
-        Zet hier de frases die je het vaakst zegt, in het Engels. Klap er een open om je Nederlandse opties te zien, of vraag ChatGPT om meer.
-      </p>
-      <div className="flex gap-2">
-        <input
-          value={english}
-          onChange={e => setEnglish(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && add()}
-          placeholder="Bijv. I usually work from home on Fridays"
-          className="flex-1 p-2 border rounded"
-        />
+      <div className="flex justify-between items-start gap-3">
+        <p className="text-sm text-gray-500">
+          Zet hier de frases die je het vaakst zegt, in het Engels. Klap er een open om je Nederlandse opties te zien, of vraag ChatGPT om meer.
+        </p>
         <button
-          onClick={add}
-          disabled={islands.saving || !english.trim()}
-          className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+          onClick={() => setShowAddForm(!showAddForm)}
+          className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600 shrink-0"
         >
-          Toevoegen
+          {showAddForm ? '✕ Sluiten' : '+ Taaleiland toevoegen'}
         </button>
       </div>
-      {islands.error && <p className="text-sm text-red-500">{islands.error}</p>}
+      {showAddForm && (
+        <div className="border rounded p-4 bg-gray-50">
+          <AddIslandForm saving={islands.saving} error={islands.error} onSave={islands.addIslandAsync} />
+        </div>
+      )}
+      {!showAddForm && islands.error && <p className="text-sm text-red-500">{islands.error}</p>}
       {islands.loading && <p className="text-sm text-gray-400">Laden...</p>}
       {practiceCount > 0 && (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
-            onClick={() => practice.start(islands.islands)}
-            className="px-3 py-1.5 text-sm rounded bg-teal-500 text-white hover:bg-teal-600"
+            onClick={() => setShowPracticeChoice(true)}
+            className="px-4 py-2 text-sm font-medium rounded bg-teal-500 text-white hover:bg-teal-600"
           >
-            Oefenen ({Math.min(practice.size, practiceCount)} willekeurige)
+            Oefenen
           </button>
-          <label className="flex items-center gap-1.5 text-xs text-gray-500">
-            Aantal
-            <select
-              value={String(practice.size)}
-              onChange={e => practice.setSize(Number(e.target.value))}
-              className="border rounded px-1.5 py-0.5 text-xs bg-white text-gray-700"
-            >
-              {PRACTICE_SIZE_OPTIONS.map(option => (
-                <option key={option} value={String(option)}>{option === Infinity ? 'alle' : option}</option>
-              ))}
-            </select>
-          </label>
-          <button
-            onClick={islands.quizWithChatGpt}
-            className="px-3 py-1.5 text-sm rounded bg-blue-500 text-white hover:bg-blue-600"
-          >
-            Overhoren met ChatGPT
-          </button>
+          <span className="text-xs text-gray-500">{practiceCount} taaleilanden met opties</span>
         </div>
       )}
       {islands.islands.length > 0 && (
@@ -184,6 +169,15 @@ export function TaaleilandenTab({ isLoggedIn, tracker, ...islands }: Props) {
         {pageIslands.map(island => <IslandCard key={island.id} island={island} islands={islands} />)}
       </div>
       <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
+      <IslandPracticeModal
+        open={showPracticeChoice}
+        onClose={() => setShowPracticeChoice(false)}
+        size={practice.size}
+        onSizeChange={practice.setSize}
+        onClassic={() => practice.start(islands.islands)}
+        onScenarioQuiz={() => quiz.start(islands.islands)}
+        onChatGptQuiz={islands.quizWithChatGpt}
+      />
     </div>
   )
 }

@@ -48,7 +48,7 @@ describe('SpeechInputButton', () => {
     const onChange = vi.fn()
     render(<SpeechInputButton value="" onChange={onChange} />)
 
-    fireEvent.click(screen.getByRole('button', { name: '🎤 Inspreken' }))
+    fireEvent.click(screen.getByRole('button', { name: '🎤 Inspreken (M)' }))
     const recognition = recognizers[0]
     expect(recognition.lang).toBe('nl-NL')
     expect(recognition.interimResults).toBe(true)
@@ -64,7 +64,7 @@ describe('SpeechInputButton', () => {
     const onChange = vi.fn()
     render(<SpeechInputButton value="Hallo." onChange={onChange} />)
 
-    fireEvent.click(screen.getByRole('button', { name: '🎤 Inspreken' }))
+    fireEvent.click(screen.getByRole('button', { name: '🎤 Inspreken (M)' }))
     act(() => recognizers[0].hear('hoe gaat het'))
 
     expect(onChange).toHaveBeenLastCalledWith('Hallo. hoe gaat het')
@@ -73,18 +73,52 @@ describe('SpeechInputButton', () => {
   it('Stop ends listening and the button goes back to Inspreken', () => {
     render(<SpeechInputButton value="" onChange={() => {}} />)
 
-    fireEvent.click(screen.getByRole('button', { name: '🎤 Inspreken' }))
-    fireEvent.click(screen.getByRole('button', { name: '■ Stop' }))
+    fireEvent.click(screen.getByRole('button', { name: '🎤 Inspreken (M)' }))
+    fireEvent.click(screen.getByRole('button', { name: '■ Stop (M)' }))
 
     expect(recognizers[0].stop).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: '🎤 Inspreken' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '🎤 Inspreken (M)' })).toBeInTheDocument()
+  })
+
+  it('M starts and stops listening, but not while typing in a field', () => {
+    render(<><textarea aria-label="veld" /><SpeechInputButton value="" onChange={() => {}} /></>)
+
+    fireEvent.keyDown(screen.getByLabelText('veld'), { key: 'm' })
+    expect(recognizers).toHaveLength(0)
+
+    fireEvent.keyDown(window, { key: 'm' })
+    expect(recognizers[0].start).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: '■ Stop (M)' })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'M' })
+    expect(recognizers[0].stop).toHaveBeenCalledTimes(1)
+  })
+
+  it('Ctrl+M works while typing in a field', () => {
+    render(<><textarea aria-label="veld" /><SpeechInputButton value="" onChange={() => {}} /></>)
+
+    fireEvent.keyDown(screen.getByLabelText('veld'), { key: 'm', ctrlKey: true })
+
+    expect(recognizers[0].start).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores M with ⌘, Alt or Shift, and while disabled', () => {
+    const { rerender } = render(<SpeechInputButton value="" onChange={() => {}} />)
+
+    fireEvent.keyDown(window, { key: 'm', metaKey: true })
+    fireEvent.keyDown(window, { key: 'm', altKey: true })
+    fireEvent.keyDown(window, { key: 'M', shiftKey: true })
+    rerender(<SpeechInputButton value="" onChange={() => {}} disabled />)
+    fireEvent.keyDown(window, { key: 'm' })
+
+    expect(recognizers).toHaveLength(0)
   })
 
   it('shows a Dutch error when the microphone is blocked', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<SpeechInputButton value="" onChange={() => {}} />)
 
-    fireEvent.click(screen.getByRole('button', { name: '🎤 Inspreken' }))
+    fireEvent.click(screen.getByRole('button', { name: '🎤 Inspreken (M)' }))
     act(() => {
       recognizers[0].onerror?.({ error: 'not-allowed' })
       recognizers[0].onend?.()

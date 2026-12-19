@@ -51,7 +51,7 @@ describe('useLanguageIslands', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledWith('/api/language-islands', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ english: 'See you later' }),
+      body: JSON.stringify({ english: 'See you later', options: [] }),
     }))
     expect(result.current.islands).toEqual([added])
   })
@@ -102,6 +102,17 @@ describe('useLanguageIslands', () => {
     result.current.quizWithChatGpt()
 
     expect(openChatGptInBackground).not.toHaveBeenCalled()
+  })
+
+  it('addIslandAsync sends the Dutch options along', async () => {
+    global.fetch = vi.fn().mockResolvedValue(ok({ islands: [island] }))
+    const { result } = renderHook(() => useLanguageIslands())
+
+    await act(async () => { await result.current.addIslandAsync('See you later', ['Tot straks.']) })
+
+    expect(fetch).toHaveBeenCalledWith('/api/language-islands', expect.objectContaining({
+      body: JSON.stringify({ english: 'See you later', options: ['Tot straks.'] }),
+    }))
   })
 
   it('addIslandAsync shows the server error and returns false on failure', async () => {

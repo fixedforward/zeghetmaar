@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { TaaleilandenTab } from '../components/TaaleilandenTab'
+import * as apiClient from '../lib/apiClient'
 
 const island = { id: 'i1', english: 'See you later', options: ['Tot straks.'], createdAt: '2026-01-01T00:00:00.000Z' }
 
@@ -36,9 +37,40 @@ describe('TaaleilandenTab', () => {
   it('opens the ChatGPT quiz', () => {
     const props = renderTab()
 
-    fireEvent.click(screen.getByText('Overhoren met ChatGPT'))
+    fireEvent.click(screen.getByText('Oefenen'))
+    fireEvent.click(screen.getByText('Overhoren met ChatGPT ↗'))
 
     expect(props.quizWithChatGpt).toHaveBeenCalled()
+  })
+
+  it('starts Overhoren met een scenario in the app with a question about the island', async () => {
+    vi.spyOn(apiClient, 'chatRequest').mockResolvedValue({ response: 'Ga je al naar huis?' })
+    renderTab()
+
+    fireEvent.click(screen.getByText('Oefenen'))
+    fireEvent.click(screen.getByText('Overhoren met een scenario'))
+
+    expect(await screen.findByText('Ga je al naar huis?')).toBeTruthy()
+    expect(screen.getByText('See you later')).toBeTruthy()
+    expect(screen.getByPlaceholderText(/Spreek in of typ je antwoord/)).toBeTruthy()
+    vi.restoreAllMocks()
+  })
+
+  it('adds an island with its options through the + Taaleiland toevoegen form', async () => {
+    const props = renderTab()
+    props.addIslandAsync.mockResolvedValue(true)
+    expect(screen.queryByLabelText('Engelse frase')).toBeNull()
+
+    fireEvent.click(screen.getByText('+ Taaleiland toevoegen'))
+    fireEvent.change(screen.getByLabelText('Engelse frase'), { target: { value: ' Good morning ' } })
+    fireEvent.change(screen.getByLabelText('Optie 1'), { target: { value: 'Goedemorgen!' } })
+    fireEvent.click(screen.getByText('+ Optie toevoegen'))
+    fireEvent.change(screen.getByLabelText('Optie 2'), { target: { value: '  ' } })
+    fireEvent.click(screen.getByText('Opslaan'))
+
+    expect(props.addIslandAsync).toHaveBeenCalledWith('Good morning', ['Goedemorgen!'])
+    await waitFor(() => expect((screen.getByLabelText('Engelse frase') as HTMLInputElement).value).toBe(''))
+    expect(screen.queryByLabelText('Optie 2')).toBeNull()
   })
 
   it('saves an edited English phrase on Enter', async () => {
@@ -109,22 +141,31 @@ describe('TaaleilandenTab', () => {
     expect(screen.queryByRole('button', { name: '›' })).toBeNull()
   })
 
-  it('the Oefenen button shows the chosen number, capped at the islands with options', () => {
+  it('Oefenen opens a modal that explains the three ways, with 10 per session by default', () => {
     localStorage.clear()
-    const many = Array.from({ length: 12 }, (_, i) => ({ ...island, id: `i${i}`, english: `Phrase ${i}` }))
-    renderTab(many)
+    renderTab()
 
-    expect(screen.getByText('Oefenen (10 willekeurige)')).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Aantal'), { target: { value: '5' } })
-    expect(screen.getByText('Oefenen (5 willekeurige)')).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Aantal'), { target: { value: 'Infinity' } })
-    expect(screen.getByText('Oefenen (12 willekeurige)')).toBeTruthy()
+    fireEvent.click(screen.getByText('Oefenen'))
+
+    const modal = within(screen.getByRole('dialog', { name: 'Hoe wil je oefenen?' }))
+    expect((modal.getByLabelText('Aantal taaleilanden per sessie') as HTMLSelectElement).value).toBe('10')
+    expect(modal.getByText('Klassiek oefenen')).toBeTruthy()
+    expect(modal.getByText('betaald')).toBeTruthy()
+    expect(modal.getAllByText('gratis')).toHaveLength(2)
+
+    fireEvent.change(modal.getByLabelText('Aantal taaleilanden per sessie'), { target: { value: '5' } })
+    expect(localStorage.getItem('taaleilanden-practice-size')).toBe('5')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('Oefenen shows a card: Space shows the options, 2 marks it Goed', () => {
     renderTab()
 
-    fireEvent.click(screen.getByText('Oefenen (1 willekeurige)'))
+    fireEvent.click(screen.getByText('Oefenen'))
+    fireEvent.click(screen.getByText('Klassiek oefenen'))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText('See you later')).toBeTruthy()
     expect(screen.queryByText('Tot straks.')).toBeNull()
     expect(screen.getByText('10 s')).toBeTruthy()

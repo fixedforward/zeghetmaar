@@ -3,6 +3,7 @@ import { auth } from '@/auth'
 import { store } from '@/app/lib/store'
 import type { LanguageIslandUpdate } from '@/app/lib/store/types'
 import { readJsonBody } from '@/app/lib/requestBody'
+import { mergeIslandOptions } from '@/app/lib/languageIslands'
 
 const UNAUTHORIZED = { error: 'Login om feature te gebruiken.' }
 
@@ -25,9 +26,14 @@ export async function POST(req: NextRequest) {
   const body = await readJsonBody(req)
   const english = typeof body.english === 'string' ? body.english.trim() : ''
   if (!english) return NextResponse.json({ error: 'Vul een Engelse frase in.' }, { status: 400 })
+  if ('options' in body && (!Array.isArray(body.options) || !body.options.every(o => typeof o === 'string'))) {
+    return NextResponse.json({ error: 'options must be a list of strings.' }, { status: 400 })
+  }
+  // Empty and duplicate options are left out.
+  const options = mergeIslandOptions([], (body.options as string[] | undefined) ?? [])
 
   try {
-    return NextResponse.json({ islands: await store.languageIslands.addAsync(english) })
+    return NextResponse.json({ islands: await store.languageIslands.addAsync(english, options) })
   } catch (err) {
     console.error('[/api/language-islands] Failed to add island:', err)
     return NextResponse.json({ error: 'Kon taaleiland niet opslaan.' }, { status: 500 })

@@ -324,11 +324,11 @@ export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
       (title, url) => ({ id: randomUUID(), title, url, createdAt: now() }),
       update => ({ ...update, ...(update.positionSeconds === null && { positionSeconds: undefined }) }),
     ),
-    languageIslands: createListStore<LanguageIsland, LanguageIslandUpdate, [english: string]>(
+    languageIslands: createListStore<LanguageIsland, LanguageIslandUpdate, [english: string, options?: string[]]>(
       getDbAsync,
       COLLECTIONS.languageIslands,
       NEWEST_FIRST,
-      english => ({ id: randomUUID(), english, options: [], createdAt: now() }),
+      (english, options = []) => ({ id: randomUUID(), english, options, createdAt: now() }),
     ),
     usefulLinks: createListStore<UsefulLink, UsefulLinkUpdate, [title: string, url: string]>(
       getDbAsync,

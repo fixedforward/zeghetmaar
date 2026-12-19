@@ -46,7 +46,7 @@ describe('AfbeeldingenTab', () => {
     expect(screen.getByText('1 afbeelding · 0 met uitleg')).toBeTruthy()
   })
 
-  it('starts on the chosen topic, loads its texts and shows the meaning on Space', () => {
+  it('starts on the chosen topic, loads its texts, shows the meaning on Space and marks it with 2', () => {
     const props = renderTab({ texts: { p1: 'de pan – the pan' } })
 
     fireEvent.change(screen.getByLabelText('Onderwerp'), { target: { value: 'Keuken' } })
@@ -58,9 +58,34 @@ describe('AfbeeldingenTab', () => {
     fireEvent.keyDown(window, { key: ' ' })
     expect(screen.getByText('de pan – the pan')).toBeTruthy()
 
-    fireEvent.keyDown(window, { key: ' ' })
+    fireEvent.keyDown(window, { key: '2' })
     expect(props.tracker.onCheckIn).toHaveBeenCalled()
     expect(screen.getByText('1 afbeelding beschreven')).toBeTruthy()
+    expect(screen.getByText('1 van 1 in één keer goed')).toBeTruthy()
+  })
+
+  it('brings a picture marked Fout back, and only the first answer counts', () => {
+    renderTab()
+    fireEvent.click(screen.getByTitle('Oefen Keuken'))
+
+    fireEvent.keyDown(window, { key: ' ' })
+    fireEvent.click(screen.getByText('✗ Fout (1)'))
+    expect(screen.getByRole('img', { name: 'Afbeelding bij Keuken' })).toBeTruthy()
+
+    fireEvent.keyDown(window, { key: ' ' })
+    fireEvent.click(screen.getByText('✓ Goed (2)'))
+    expect(screen.getByText('1 afbeelding beschreven')).toBeTruthy()
+    expect(screen.getByText('0 van 1 in één keer goed')).toBeTruthy()
+  })
+
+  it('has an answer field to type or speak into, without a send button', () => {
+    renderTab()
+    fireEvent.click(screen.getByTitle('Oefen Keuken'))
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'een pan op het fornuis' } })
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('een pan op het fornuis')
+    expect(screen.queryByText(/Verzenden/)).toBeNull()
   })
 
   it('starts that topic when you click its row, and Nog een ronde repeats it', () => {
@@ -72,22 +97,36 @@ describe('AfbeeldingenTab', () => {
     expect(screen.getByRole('img', { name: 'Afbeelding bij Stad' })).toBeTruthy()
 
     fireEvent.keyDown(window, { key: ' ' })
-    fireEvent.keyDown(window, { key: ' ' })
+    fireEvent.keyDown(window, { key: '2' })
     fireEvent.click(screen.getByText('Nog een ronde'))
 
     expect(props.loadTexts).toHaveBeenLastCalledWith([topics[1].pictures[0]])
   })
 
-  it('deletes the picture after Ja and leaves the round when it was the only one', async () => {
+  it('asks in a modal, deletes the picture and leaves the round when it was the only one', async () => {
     const props = renderTab()
     fireEvent.click(screen.getByTitle('Oefen Keuken'))
 
     fireEvent.click(screen.getByText('✕ Verwijderen'))
-    fireEvent.click(screen.getByText('Ja'))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByText('Verwijderen'))
 
     expect(props.deletePictureAsync).toHaveBeenCalledWith(topics[0].pictures[0])
     await waitFor(() => expect(screen.getByText('Start')).toBeTruthy())
     expect(props.tracker.onCheckIn).not.toHaveBeenCalled()
+  })
+
+  it('closes the modal without deleting on Annuleren, and ignores practice keys while it is open', () => {
+    const props = renderTab()
+    fireEvent.click(screen.getByTitle('Oefen Keuken'))
+
+    fireEvent.click(screen.getByText('✕ Verwijderen'))
+    expect(screen.getByRole('alertdialog', { name: 'Afbeelding verwijderen' }).textContent).toContain('"pan"')
+    fireEvent.keyDown(window, { key: ' ' })
+    expect(screen.queryByText('Toon betekenis (Spatie)')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('Annuleren'))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(props.deletePictureAsync).not.toHaveBeenCalled()
   })
 
   it('keeps the picture and shows the error when deleting fails', async () => {
@@ -95,7 +134,7 @@ describe('AfbeeldingenTab', () => {
     fireEvent.click(screen.getByTitle('Oefen Keuken'))
 
     fireEvent.click(screen.getByText('✕ Verwijderen'))
-    fireEvent.click(screen.getByText('Ja'))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByText('Verwijderen'))
 
     expect((await screen.findByRole('alert')).textContent).toBe('Kon de afbeelding niet naar de Afvalbak verplaatsen.')
     expect(screen.getByRole('img', { name: 'Afbeelding bij Keuken' })).toBeTruthy()
@@ -121,7 +160,10 @@ describe('AfbeeldingenTab', () => {
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ name: 'kom', text: 'de kom – the bowl' }) } as Response)
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ ok: true }) } as Response)
     const props = renderTab()
-    const form = within(screen.getByText('+ Afbeelding toevoegen').closest('details')!)
+    expect(screen.queryByLabelText('Afbeelding')).toBeNull()
+    fireEvent.click(screen.getByText('+ Afbeelding toevoegen'))
+    const form = within(screen.getByRole('region', { name: 'Afbeelding toevoegen' }))
+    expect(form.getByText('Kies een afbeelding')).toBeTruthy()
 
     fireEvent.change(form.getByLabelText('Afbeelding'), { target: { files: [new File(['x'], 'IMG_1.png', { type: 'image/png' })] } })
     expect(await form.findByDisplayValue('img_1')).toBeTruthy()

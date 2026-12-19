@@ -86,7 +86,7 @@ export interface AppStore {
   // Newest first.
   listeningLinks: ListStore<ListeningLink, ListeningLinkUpdate, [title: string, url: string]>
   // Newest first.
-  languageIslands: ListStore<LanguageIsland, LanguageIslandUpdate, [english: string]>
+  languageIslands: ListStore<LanguageIsland, LanguageIslandUpdate, [english: string, options?: string[]]>
   // In the order they were added.
   usefulLinks: ListStore<UsefulLink, UsefulLinkUpdate, [title: string, url: string]>
   // Newest first.

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { usePicturePractice, PICTURE_PRACTICE_SIZE_STORAGE_KEY, SECONDS_PER_PICTURE } from '../hooks/usePicturePractice'
+import * as requeue from '../lib/requeue'
 import type { VocabularyPicture } from '../types'
 
 const picture = (n: number): VocabularyPicture => ({ id: `p${n}`, name: `${n}.jpg`, topic: 'Keuken', textFileId: null })
@@ -16,16 +17,26 @@ describe('usePicturePractice', () => {
     vi.useRealTimers()
   })
 
-  it('starts with 3 random pictures and returns them', () => {
+  it('starts with all pictures in random order by default and returns them', () => {
     const { result } = renderHook(() => usePicturePractice())
     let picked: VocabularyPicture[] = []
 
     act(() => { picked = result.current.start(pictures) })
 
-    expect(picked).toHaveLength(3)
-    expect(result.current.queueLength).toBe(3)
+    expect(picked).toHaveLength(8)
+    expect(result.current.queueLength).toBe(8)
     expect(result.current.current).toBe(picked[0])
     expect(result.current.revealed).toBe(false)
+  })
+
+  it('remembers alle', () => {
+    localStorage.setItem(PICTURE_PRACTICE_SIZE_STORAGE_KEY, '3')
+    const { result } = renderHook(() => usePicturePractice())
+
+    act(() => { result.current.setSize(Infinity) })
+    const { result: later } = renderHook(() => usePicturePractice())
+
+    expect(later.current.size).toBe(Infinity)
   })
 
   it('uses the remembered number of pictures', () => {
@@ -52,12 +63,12 @@ describe('usePicturePractice', () => {
     act(() => { result.current.setSize(1) })
     act(() => { result.current.start(pictures) })
 
-    act(() => { result.current.next() })
+    act(() => { result.current.markAndNext(true) })
     expect(result.current.finished).toBe(false)
     expect(onPractice).not.toHaveBeenCalled()
 
     act(() => { result.current.reveal() })
-    act(() => { result.current.next() })
+    act(() => { result.current.markAndNext(true) })
 
     expect(onPractice).toHaveBeenCalledOnce()
     expect(result.current.finished).toBe(true)
@@ -67,6 +78,7 @@ describe('usePicturePractice', () => {
   it('removes the current picture without counting it and stays on the same place', () => {
     const onPractice = vi.fn()
     const { result } = renderHook(() => usePicturePractice(onPractice))
+    act(() => { result.current.setSize(3) })
     let picked: VocabularyPicture[] = []
     act(() => { picked = result.current.start(pictures) })
 
@@ -89,13 +101,35 @@ describe('usePicturePractice', () => {
     act(() => { result.current.setSize(3) })
     act(() => { result.current.start(pictures) })
     act(() => { result.current.reveal() })
-    act(() => { result.current.next() })
+    act(() => { result.current.markAndNext(true) })
     act(() => { result.current.reveal() })
-    act(() => { result.current.next() })
+    act(() => { result.current.markAndNext(true) })
     act(() => { result.current.removeCurrent() })
 
     expect(result.current.finished).toBe(true)
     expect(result.current.queueLength).toBe(2)
+  })
+
+  it('brings a wrong picture back after 2 or 3 others and keeps the first answer as the score', () => {
+    const gap = vi.spyOn(requeue, 'randomRequeueGap').mockReturnValue(2)
+    const { result } = renderHook(() => usePicturePractice())
+    act(() => { result.current.setSize(5) })
+    let picked: VocabularyPicture[] = []
+    act(() => { picked = result.current.start(pictures) })
+
+    act(() => { result.current.reveal() })
+    act(() => { result.current.markAndNext(false) })
+
+    expect(gap).toHaveBeenCalledWith(2, 3)
+    expect(result.current.queueLength).toBe(6)
+    for (const expected of [picked[1], picked[2], picked[0]]) {
+      expect(result.current.current).toBe(expected)
+      act(() => { result.current.reveal() })
+      act(() => { result.current.markAndNext(true) })
+    }
+    expect(result.current.score).toBe(2)
+    expect(result.current.total).toBe(3)
+    gap.mockRestore()
   })
 
   it('does not start without pictures', () => {

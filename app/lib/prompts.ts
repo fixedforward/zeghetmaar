@@ -143,3 +143,42 @@ export function languageIslandsQuizPrompt(islands: { english: string; options: s
     'Begin meteen met de eerste vraag.',
   ].join('\n')
 }
+
+// Overhoren met Claude: one Dutch question per island, answered with one of my options.
+export function islandQuizQuestionPrompt(island: { english: string; options: string[] }): string {
+  return [
+    'Je overhoort een taalstudent Nederlands (B2).',
+    `De student wil dit kunnen zeggen: "${island.english}"`,
+    `Natuurlijke manieren om dat in het Nederlands te zeggen:\n${island.options.map(o => `- ${o}`).join('\n')}`,
+    'Stel één korte, alledaagse vraag of beschrijf een situatie in het Nederlands, waarop de student heel natuurlijk met zo\'n zin antwoordt.',
+    'De vraag mag geen van die Nederlandse zinnen bevatten. Houd hem onder de 120 tekens.',
+    'Schrijf geen overwegingen, uitleg of verbeterde versies op. Zet alleen je definitieve vraag tussen <vraag> en </vraag>, zonder aanhalingstekens.',
+  ].join('\n')
+}
+
+// The question inside the last <vraag> tag, so any reasoning Claude writes around it is left out.
+export function extractIslandQuestion(response: string): string {
+  const tagged = [...response.matchAll(/<vraag>([\s\S]*?)<\/vraag>/gi)].at(-1)
+  return (tagged ? tagged[1] : response).trim().replace(/^["'“”„]+|["'“”„]+$/g, '').trim()
+}
+
+export function islandQuizEvaluatePrompt(question: string, island: { english: string; options: string[] }): string {
+  return [
+    'Je beoordeelt het Nederlandse antwoord van een taalstudent (B2).',
+    `De vraag was: "${question}"`,
+    `De student moest dit zeggen: "${island.english}"`,
+    `Goede manieren om dat te zeggen:\n${island.options.map(o => `- ${o}`).join('\n')}`,
+    'Het antwoord is goed als het in deze situatie natuurlijk is en hetzelfde zegt, ook als het niet letterlijk een van die zinnen is. Kleine spelfouten mogen.',
+    'Antwoord precies in dit formaat, zonder markdown:',
+    'Oordeel: goed of fout',
+    'Natuurlijker: het antwoord van de student zoals een Nederlander het zou zeggen',
+    'Feedback: 1 tot 3 korte zinnen in eenvoudig Nederlands over wat goed of fout is, met daarna tussen haakjes de Engelse vertaling',
+  ].join('\n')
+}
+
+// Claude's "Oordeel:" line: true for goed, false for fout, null when it's missing.
+export function parseIslandVerdict(evaluation: string): boolean | null {
+  const match = evaluation.match(/^\s*oordeel:\s*(goed|fout)/im)
+  if (!match) return null
+  return match[1].toLowerCase() === 'goed'
+}

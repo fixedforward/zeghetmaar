@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { practiceScenarioPrompt, evaluateAnswerPrompt, explainPhrasePrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, checkAnswerPrompt, translateWordPrompt, generateExamplePrompt, languageIslandPrompt, languageIslandsQuizPrompt } from '../lib/prompts'
+import { practiceScenarioPrompt, evaluateAnswerPrompt, explainPhrasePrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, checkAnswerPrompt, translateWordPrompt, generateExamplePrompt, languageIslandPrompt, languageIslandsQuizPrompt, islandQuizQuestionPrompt, islandQuizEvaluatePrompt, parseIslandVerdict, extractIslandQuestion } from '../lib/prompts'
 import type { WordEntry } from '../types'
 
 const basePhrase: WordEntry = {
@@ -181,5 +181,45 @@ describe('languageIslandsQuizPrompt', () => {
     expect(prompt).toContain('voor elke frase, één voor één')
     expect(prompt).toContain('hint de Engelse frase')
     expect(prompt).not.toContain('drive.google.com')
+  })
+})
+
+describe('islandQuizQuestionPrompt', () => {
+  it('gives the English phrase and my options, and asks for only the question', () => {
+    const prompt = islandQuizQuestionPrompt({ english: 'See you later', options: ['Tot straks.', 'Doei!'] })
+
+    expect(prompt).toContain('"See you later"')
+    expect(prompt).toContain('- Tot straks.\n- Doei!')
+    expect(prompt).toContain('tussen <vraag> en </vraag>')
+  })
+})
+
+describe('islandQuizEvaluatePrompt', () => {
+  it('gives the question and my options and asks for the Oordeel format', () => {
+    const prompt = islandQuizEvaluatePrompt('Ga je al weg?', { english: 'See you later', options: ['Tot straks.'] })
+
+    expect(prompt).toContain('De vraag was: "Ga je al weg?"')
+    expect(prompt).toContain('- Tot straks.')
+    expect(prompt).toContain('Oordeel: goed of fout')
+  })
+})
+
+describe('parseIslandVerdict', () => {
+  it('reads goed or fout from the Oordeel line, and null without one', () => {
+    expect(parseIslandVerdict('Oordeel: Goed\nFeedback: top')).toBe(true)
+    expect(parseIslandVerdict('  oordeel: fout')).toBe(false)
+    expect(parseIslandVerdict('Feedback: geen oordeel')).toBeNull()
+  })
+})
+
+describe('extractIslandQuestion', () => {
+  it('keeps only the final tagged question and drops the reasoning around it', () => {
+    const response = 'Je loopt te snel voor je collega\'s. <vraag>Wat zeg je?</vraag> Hmm, dat bevat "volgen". Hier is een betere:\n<vraag>"Je docent praat heel snel. Wat zeg je tegen hem?"</vraag>'
+
+    expect(extractIslandQuestion(response)).toBe('Je docent praat heel snel. Wat zeg je tegen hem?')
+  })
+
+  it('falls back to the whole text when there is no tag', () => {
+    expect(extractIslandQuestion('  Ga je al naar huis?\n')).toBe('Ga je al naar huis?')
   })
 })

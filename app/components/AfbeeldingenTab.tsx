@@ -19,6 +19,7 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
   const practice = usePicturePractice(tracker.onCheckIn)
   const [topic, setTopic] = useState(ALL_TOPICS)
   const [lastRound, setLastRound] = useState<VocabularyPicture[]>([])
+  const [showUpload, setShowUpload] = useState(false)
   const upload = usePictureUpload(() => loadTopics(true))
 
   useEffect(() => {
@@ -57,10 +58,22 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
   return (
     <div className="space-y-4">
       <PracticeCounter {...tracker} />
-      <p className="text-sm text-gray-500">
-        Beschrijf elke afbeelding hardop in het Nederlands, daarna zie je de betekenis uit het .txt-bestand met dezelfde naam ernaast in Drive.
-      </p>
-      <PictureUploadForm upload={upload} topicNames={topics.map(t => t.name)} />
+      <div className="flex justify-between items-start gap-3">
+        <p className="text-sm text-gray-500">
+          Beschrijf elke afbeelding hardop in het Nederlands, daarna zie je de betekenis uit het .txt-bestand met dezelfde naam ernaast in Drive.
+        </p>
+        <button
+          onClick={() => setShowUpload(!showUpload)}
+          className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600 shrink-0"
+        >
+          {showUpload ? '✕ Sluiten' : '+ Afbeelding toevoegen'}
+        </button>
+      </div>
+      {showUpload && (
+        <section aria-label="Afbeelding toevoegen" className="border rounded p-4 bg-gray-50">
+          <PictureUploadForm upload={upload} topicNames={topics.map(t => t.name)} />
+        </section>
+      )}
       {loading && <p className="text-sm text-gray-400">Afbeeldingen laden…</p>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {!loading && !error && topics.length === 0 && (
@@ -78,8 +91,8 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
             </label>
             <label className="text-sm text-gray-600">
               Aantal
-              <select value={practice.size} onChange={e => practice.setSize(Number(e.target.value))} className="block mt-1 text-sm border rounded px-2 py-1.5 bg-white">
-                {PICTURE_PRACTICE_SIZE_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}
+              <select value={String(practice.size)} onChange={e => practice.setSize(Number(e.target.value))} className="block mt-1 text-sm border rounded px-2 py-1.5 bg-white">
+                {PICTURE_PRACTICE_SIZE_OPTIONS.map(n => <option key={n} value={String(n)}>{n === Infinity ? 'alle' : n}</option>)}
               </select>
             </label>
             <button

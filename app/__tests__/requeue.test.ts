@@ -19,4 +19,10 @@ describe('randomRequeueGap', () => {
       expect(gap).toBeLessThanOrEqual(5)
     }
   })
+
+  it('stays within a given range', () => {
+    for (let i = 0; i < 50; i++) {
+      expect([2, 3]).toContain(randomRequeueGap(2, 3))
+    }
+  })
 })

@@ -59,8 +59,8 @@ export function useLanguageIslands() {
     }
   }
 
-  const addIslandAsync = async (english: string): Promise<boolean> =>
-    (await saveAsync('POST', { english }, 'Kon taaleiland niet opslaan.')) !== null
+  const addIslandAsync = async (english: string, options: string[] = []): Promise<boolean> =>
+    (await saveAsync('POST', { english, options }, 'Kon taaleiland niet opslaan.')) !== null
 
   const askChatGpt = (island: LanguageIsland) => openChatGptInBackground(buildChatGptLanguageIslandUrl(island))
 

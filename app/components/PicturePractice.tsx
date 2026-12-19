@@ -1,12 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { VocabularyPicture } from '../types'
 import type { usePicturePractice } from '../hooks/usePicturePractice'
 import { SECONDS_PER_PICTURE } from '../hooks/usePicturePractice'
 import { vocabularyImageUrl, type PictureText } from '../hooks/useVocabularyPictures'
-import { isModalOpen, isTypingTarget } from '../lib/keyboard'
+import { useRevealMarkShortcuts } from '../hooks/useRevealMarkShortcuts'
 import { baseName } from '../lib/fileName'
-import { ConfirmDeleteButton } from './ConfirmDeleteButton'
+import { CardScratchField } from './CardScratchField'
+import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 import { FocusScreen } from './FocusScreen'
+import { MarkButtons } from './MarkButtons'
 
 type Props = {
   practice: ReturnType<typeof usePicturePractice>
@@ -17,27 +19,15 @@ type Props = {
 }
 
 export function PicturePractice({ practice, texts, onRestart, onDelete }: Props) {
-  const { current, revealed, reveal, next } = practice
-
-  useEffect(() => {
-    if (!current) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || isModalOpen() || e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key !== ' ' && e.key !== 'Enter') return
-      e.preventDefault()
-      if (revealed) next()
-      else reveal()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [current, revealed, reveal, next])
+  const { current, revealed, reveal, markAndNext } = practice
+  useRevealMarkShortcuts(!!current, revealed, reveal, markAndNext)
 
   const focusScreen = (children: ReactNode) => (
     <FocusScreen
       title="Afbeeldingen"
       progress={{ current: practice.finished ? practice.queueLength : practice.cardIndex + 1, total: practice.queueLength }}
       status={current ? current.topic : 'Klaar'}
-      shortcuts={[{ keys: 'Spatie', label: revealed ? 'volgende' : 'toon betekenis' }]}
+      shortcuts={revealed ? [{ keys: '1', label: 'fout' }, { keys: '2', label: 'goed' }] : [{ keys: 'Spatie', label: 'toon betekenis' }]}
       onStop={practice.stop}
     >
       {children}
@@ -48,8 +38,9 @@ export function PicturePractice({ practice, texts, onRestart, onDelete }: Props)
     return focusScreen(
       <div className="border rounded-3xl p-6 bg-white space-y-3 text-center">
         <p className="text-lg font-medium">
-          {practice.queueLength} {practice.queueLength === 1 ? 'afbeelding' : 'afbeeldingen'} beschreven
+          {practice.total} {practice.total === 1 ? 'afbeelding' : 'afbeeldingen'} beschreven
         </p>
+        <p className="text-sm text-gray-600">{practice.score} van {practice.total} in één keer goed</p>
         <div className="flex justify-center gap-2">
           <button onClick={onRestart} className="px-4 py-2 text-sm rounded bg-blue-500 text-white hover:bg-blue-600">Nog een ronde</button>
           <button onClick={practice.stop} className="px-4 py-2 text-sm rounded border hover:bg-gray-50">Terug</button>
@@ -61,14 +52,13 @@ export function PicturePractice({ practice, texts, onRestart, onDelete }: Props)
   if (!current) return null
 
   const text = texts[current.id]
-  const isLast = practice.cardIndex + 1 >= practice.queueLength
 
   return focusScreen(
     <div className="border rounded-3xl p-4 sm:p-6 bg-white space-y-4">
       <div className="flex items-center justify-between text-sm">
         <span className="flex items-center gap-3">
           <span className="font-medium text-gray-700">{current.topic}</span>
-          <DeletePictureButton key={current.id} onDelete={() => onDelete(current)} />
+          <DeletePictureButton key={current.id} name={baseName(current.name)} onDelete={() => onDelete(current)} />
         </span>
         <span className={revealed ? 'text-gray-400' : practice.secondsLeft <= 10 ? 'text-red-600 font-medium' : 'text-gray-600'}>
           {revealed ? 'Betekenis' : `${practice.secondsLeft} s`}
@@ -85,6 +75,7 @@ export function PicturePractice({ practice, texts, onRestart, onDelete }: Props)
         alt={`Afbeelding bij ${current.topic}`}
         className="mx-auto max-h-[50vh] w-auto rounded-xl object-contain"
       />
+      <CardScratchField key={`scratch-${practice.cardIndex}`} revealed={revealed} onReveal={reveal} speech />
       {revealed
         ? (
           <>
@@ -95,11 +86,7 @@ export function PicturePractice({ practice, texts, onRestart, onDelete }: Props)
               </p>
             )}
             {text && <p className="whitespace-pre-wrap text-lg text-gray-900">{text}</p>}
-            <div className="flex justify-center">
-              <button onClick={next} className="min-h-11 px-5 text-sm font-semibold rounded-xl bg-blue-500 text-white hover:bg-blue-600">
-                {isLast ? 'Klaar (Spatie)' : 'Volgende (Spatie)'}
-              </button>
-            </div>
+            <MarkButtons onMark={markAndNext} />
           </>
         )
         : (
@@ -114,7 +101,8 @@ export function PicturePractice({ practice, texts, onRestart, onDelete }: Props)
   )
 }
 
-function DeletePictureButton({ onDelete }: { onDelete: () => Promise<string | null> }) {
+function DeletePictureButton({ name, onDelete }: { name: string; onDelete: () => Promise<string | null> }) {
+  const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -124,13 +112,29 @@ function DeletePictureButton({ onDelete }: { onDelete: () => Promise<string | nu
     const message = await onDelete()
     if (!message) return
     setDeleting(false)
+    setConfirming(false)
     setError(message)
   }
 
   return (
     <>
-      <ConfirmDeleteButton onDelete={deleteAsync} deleting={deleting} title="Naar de Afvalbak in Drive" />
+      <button
+        onClick={() => setConfirming(true)}
+        disabled={deleting}
+        title="Naar de Afvalbak in Drive"
+        className="text-xs text-red-400 hover:text-red-600 shrink-0 disabled:opacity-50"
+      >
+        ✕ Verwijderen
+      </button>
       {error && <span role="alert" className="text-xs text-red-600">{error}</span>}
+      <ConfirmDeleteModal
+        open={confirming}
+        title="Afbeelding verwijderen"
+        message={`Weet je zeker dat je "${name}" wilt verwijderen? De afbeelding en de uitleg gaan naar de Afvalbak in Drive.`}
+        deleting={deleting}
+        onConfirm={deleteAsync}
+        onCancel={() => setConfirming(false)}
+      />
     </>
   )
 }
