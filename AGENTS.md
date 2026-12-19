@@ -54,6 +54,7 @@ Everything is served from a single Next.js process on a single port.
 | `app/components/*Tab.tsx` | One component per tab (`FraselijstTab`, `HerschrijverTab`, `VertalerTab`, `HandigeLinksTab`, `QuizTab`) |
 | `app/components/PracticeModal.tsx` | Modal for the phrase-practice flow |
 | `app/components/SelectionPopup.tsx` | Floating explain-this-text popup (Herschrijver) |
+| `app/components/SpeechInputButton.tsx` + `app/hooks/useSpeechInput.ts` + `app/lib/speechRecognition.ts` | "🎤 Inspreken" next to Verzenden in the Herschrijver: the browser's own speech recognition (Web Speech API, `nl-NL`, free, no AWS) writes what I say into the field as I talk, after any text already there; it stops by itself after a pause or with "■ Stop", then I check the text and send it as usual. Hidden in a browser without it (e.g. Firefox); needs HTTPS or localhost and mic permission; Chrome and Safari send the audio to Google/Apple to recognize it |
 | `app/components/ErrorBoundary.tsx` | Wraps each tab so one tab crashing doesn't take down the app |
 | `app/api/chat/route.ts` | POST handler: sends the prompt (as system) and text to Claude on Bedrock via `bedrockChatAsync`; an unknown model falls back to `DEFAULT_MODEL` (`isKnownModel`), 500 when `aiProviders.bedrock` is missing, 502 when the call fails |
 | `app/api/words/route.ts` | GET/POST/PUT/DELETE for the phrase list; writes require an authenticated session. |
@@ -229,7 +230,7 @@ See `app/config.example.json` for the full shape. The default selectable model i
 |---|---|
 | **Vandaag** | The start page: today's daily goals, the streak and this week, and the newest phrases (see `VandaagTab.tsx` above). Always first in the menu |
 | **Fraselijst** | Personal phrase list stored in MongoDB; add/edit/delete/favorite (login required), tags per phrase picked from a dropdown of existing tags (or typed to create a new one) with a tag filter bar and a "Tags beheren" modal to rename/delete tags across all phrases, collapsible examples, launches phrase practice, and a "ChatGPT" button per entry that opens a ChatGPT popup window with a prompt to explain that word |
-| **Herschrijver** | Paste Dutch text, get AI feedback: likely meaning, errors, and a rewrite suggestion |
+| **Herschrijver** | Paste (or speak, with "🎤 Inspreken") Dutch text, get AI feedback: likely meaning, errors, and a rewrite suggestion |
 | **Engels → Nederlands** | Translate an English sentence into 2–3 natural Dutch options |
 | **Notities** | My personal notes (title optional, text required), searchable, editable and deletable; stored in MongoDB; login required |
 | **Handige links** | My own list of handy links (the first is the "NT2 schrijven" Google Doc); add, edit and delete them; stored in MongoDB, so they sync across devices; login required |

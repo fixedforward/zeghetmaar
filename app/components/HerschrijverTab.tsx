@@ -1,4 +1,5 @@
 import type { useAiChat } from '../hooks/useAiChat'
+import { SpeechInputButton } from './SpeechInputButton'
 
 type Props = Pick<
   ReturnType<typeof useAiChat>,
@@ -18,16 +19,19 @@ export function HerschrijverTab({ input, response, isLoading, handleInputChange,
           rows={3}
           className="flex-1 p-2 border rounded resize-none"
         />
-        <button
-          onClick={handleSubmit}
-          disabled={isLoading || !input.trim()}
-          className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50 self-start"
-        >
-          {isLoading ? 'Verzenden...' : 'Verzenden'}
-        </button>
+        <div className="flex flex-col gap-2 self-start">
+          <button
+            onClick={handleSubmit}
+            disabled={isLoading || !input.trim()}
+            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+          >
+            {isLoading ? 'Verzenden...' : 'Verzenden'}
+          </button>
+          <SpeechInputButton value={input} onChange={handleInputChange} disabled={isLoading} />
+        </div>
       </div>
 
-      <div className="text-xs text-gray-500 mb-4">Druk op Enter om te verzenden, Shift+Enter voor een nieuwe regel</div>
+      <div className="text-xs text-gray-500 mb-4">Druk op Enter om te verzenden, Shift+Enter voor een nieuwe regel. Of druk op 🎤 Inspreken, zeg je zin, controleer de tekst en verstuur.</div>
 
 
       <div className="border rounded p-3 bg-white mb-4 min-h-[100px]" onMouseUp={handleTextSelection}>
