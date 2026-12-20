@@ -1,7 +1,7 @@
 import type { Tab } from '../types'
 
 // Every tab except 'vandaag', the start page.
-export const ALL_TABS: Tab[] = ['quiz', 'oefensessie', 'cloze', 'fraselijst', 'vertaler', 'links', 'herschrijver', 'artikelen', 'luisteren', 'taaleilanden', 'afbeeldingen', 'notities']
+export const ALL_TABS: Tab[] = ['quiz', 'oefensessie', 'cloze', 'fraselijst', 'vertaler', 'links', 'herschrijver', 'artikelen', 'luisteren', 'taaleilanden', 'afbeeldingen', 'notities', 'grammatica']
 
 export const TAB_LABELS: Record<Tab, string> = {
   vandaag: 'Vandaag',
@@ -17,6 +17,7 @@ export const TAB_LABELS: Record<Tab, string> = {
   taaleilanden: 'Taaleilanden',
   afbeeldingen: 'Afbeeldingen',
   notities: 'Notities',
+  grammatica: 'Grammatica',
 }
 
 export interface TabGroup {
@@ -27,7 +28,7 @@ export interface TabGroup {
 
 // The menu's groups. Every tab in ALL_TABS is in exactly one of them.
 export const TAB_GROUPS: TabGroup[] = [
-  { id: 'oefenen', label: 'Oefenen', tabs: ['quiz', 'cloze', 'oefensessie', 'taaleilanden', 'afbeeldingen'] },
+  { id: 'oefenen', label: 'Oefenen', tabs: ['quiz', 'cloze', 'oefensessie', 'taaleilanden', 'afbeeldingen', 'grammatica'] },
   { id: 'lezen', label: 'Lezen & luisteren', tabs: ['artikelen', 'luisteren'] },
   { id: 'lijsten', label: 'Mijn lijsten', tabs: ['fraselijst', 'notities'] },
   { id: 'hulpmiddelen', label: 'Hulpmiddelen', tabs: ['herschrijver', 'vertaler', 'links'] },

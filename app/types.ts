@@ -1,4 +1,4 @@
-export type Tab = 'vandaag' | 'herschrijver' | 'vertaler' | 'fraselijst' | 'links' | 'quiz' | 'oefensessie' | 'cloze' | 'artikelen' | 'luisteren' | 'taaleilanden' | 'notities' | 'afbeeldingen'
+export type Tab = 'vandaag' | 'herschrijver' | 'vertaler' | 'fraselijst' | 'links' | 'quiz' | 'oefensessie' | 'cloze' | 'artikelen' | 'luisteren' | 'taaleilanden' | 'notities' | 'afbeeldingen' | 'grammatica'
 
 export interface QuizFile {
   id: string

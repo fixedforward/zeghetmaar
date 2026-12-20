@@ -182,3 +182,52 @@ export function parseIslandVerdict(evaluation: string): boolean | null {
   if (!match) return null
   return match[1].toLowerCase() === 'goed'
 }
+
+export const TOPIC_SENTENCE_COUNT = 10
+
+type Topic = { title: string; text: string }
+
+function topicBlock(topic: Topic): string {
+  return `Onderwerp: ${topic.title}\nMijn notities:\n${topic.text}`
+}
+
+// Grammatica (betaald): Claude writes the English sentences to translate, each inside <zin> tags.
+export function topicSentencesPrompt(topic: Topic, count = TOPIC_SENTENCE_COUNT): string {
+  return [
+    'Je maakt vertaaloefeningen voor een taalstudent Nederlands (B2).',
+    topicBlock(topic),
+    `Schrijf ${count} korte, alledaagse Engelse zinnen die de student naar het Nederlands moet vertalen en waarin hij precies deze grammatica moet gebruiken. Wissel de constructies uit de notities af en gebruik verschillende situaties.`,
+    'Schrijf geen vertalingen, uitleg of nummers. Zet elke zin apart tussen <zin> en </zin>.',
+  ].join('\n')
+}
+
+// The sentences inside <zin> tags, or else the non-empty lines without numbering.
+export function extractTopicSentences(response: string): string[] {
+  const tagged = [...response.matchAll(/<zin>([\s\S]*?)<\/zin>/gi)].map(m => m[1])
+  const raw = tagged.length > 0 ? tagged : response.split('\n').map(line => line.replace(/^\s*\d+[.)]\s*/, ''))
+  return raw.map(s => s.trim().replace(/^["'“”„]+|["'“”„]+$/g, '').trim()).filter(Boolean)
+}
+
+export function topicTranslationEvaluatePrompt(topic: Topic, english: string): string {
+  return [
+    'Je beoordeelt de Nederlandse vertaling van een taalstudent (B2).',
+    topicBlock(topic),
+    `De Engelse zin was: "${english}"`,
+    'De vertaling is goed als ze natuurlijk Nederlands is, hetzelfde betekent en de grammatica uit de notities goed gebruikt. Kleine spelfouten mogen.',
+    'Antwoord precies in dit formaat, zonder markdown:',
+    'Oordeel: goed of fout',
+    'Natuurlijker: de zin zoals een Nederlander hem zou zeggen',
+    'Feedback: 1 tot 3 korte zinnen in eenvoudig Nederlands over wat goed of fout is, vooral over de grammatica, met daarna tussen haakjes de Engelse vertaling',
+  ].join('\n')
+}
+
+// Grammatica (gratis): the same exercise in ChatGPT.
+export function topicTranslationChatGptPrompt(topic: Topic, count = TOPIC_SENTENCE_COUNT): string {
+  return [
+    'Ik leer Nederlands (B2) en wil deze grammatica oefenen.',
+    topicBlock(topic),
+    `Geef me ${count} korte, alledaagse Engelse zinnen om naar het Nederlands te vertalen, waarin ik precies deze grammatica moet gebruiken. Wissel de constructies af.`,
+    'Geef ze één voor één en wacht na elke zin op mijn vertaling. Geef dan een tabel met 4 kolommen: mijn vertaling, juist of fout, een natuurlijkere versie, en je feedback over de grammatica. Ga daarna door met de volgende zin.',
+    'Begin meteen met de eerste zin.',
+  ].join('\n')
+}

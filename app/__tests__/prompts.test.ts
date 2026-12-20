@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { practiceScenarioPrompt, evaluateAnswerPrompt, explainPhrasePrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, checkAnswerPrompt, translateWordPrompt, generateExamplePrompt, languageIslandPrompt, languageIslandsQuizPrompt, islandQuizQuestionPrompt, islandQuizEvaluatePrompt, parseIslandVerdict, extractIslandQuestion } from '../lib/prompts'
+import { practiceScenarioPrompt, evaluateAnswerPrompt, explainPhrasePrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, checkAnswerPrompt, translateWordPrompt, generateExamplePrompt, languageIslandPrompt, languageIslandsQuizPrompt, islandQuizQuestionPrompt, islandQuizEvaluatePrompt, parseIslandVerdict, extractIslandQuestion, topicSentencesPrompt, extractTopicSentences, topicTranslationEvaluatePrompt, topicTranslationChatGptPrompt } from '../lib/prompts'
 import type { WordEntry } from '../types'
 
 const basePhrase: WordEntry = {
@@ -223,3 +223,33 @@ describe('extractIslandQuestion', () => {
     expect(extractIslandQuestion('  Ga je al naar huis?\n')).toBe('Ga je al naar huis?')
   })
 })
+
+describe('grammar topic prompts', () => {
+  const topic = { title: 'Wensen', text: 'I wish I could go -> Ik wou dat ik kon gaan' }
+
+  it('asks for English sentences about the topic in <zin> tags', () => {
+    const prompt = topicSentencesPrompt(topic)
+    expect(prompt).toContain('Onderwerp: Wensen')
+    expect(prompt).toContain('Ik wou dat ik kon gaan')
+    expect(prompt).toContain('10 korte')
+    expect(prompt).toContain('<zin>')
+  })
+
+  it('takes the sentences out of the tags, or else the numbered lines', () => {
+    expect(extractTopicSentences('Hier: <zin>"I wish I knew."</zin> <zin> If only. </zin>')).toEqual(['I wish I knew.', 'If only.'])
+    expect(extractTopicSentences('1. I wish I knew.\n\n2) If only.')).toEqual(['I wish I knew.', 'If only.'])
+  })
+
+  it('grades a translation in the Oordeel format', () => {
+    const prompt = topicTranslationEvaluatePrompt(topic, 'I wish I knew.')
+    expect(prompt).toContain('De Engelse zin was: "I wish I knew."')
+    expect(prompt).toContain('Oordeel: goed of fout')
+  })
+
+  it('asks ChatGPT for the sentences one by one', () => {
+    const prompt = topicTranslationChatGptPrompt(topic)
+    expect(prompt).toContain('Onderwerp: Wensen')
+    expect(prompt).toContain('één voor één')
+  })
+})
+

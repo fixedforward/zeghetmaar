@@ -160,6 +160,18 @@ describe('TaaleilandenTab', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('Klassiek oefenen has a 🎤 button to speak the answer into the field', () => {
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = class { start() {} stop() {} abort() {} }
+    renderTab()
+
+    fireEvent.click(screen.getByText('Oefenen'))
+    fireEvent.click(screen.getByText('Klassiek oefenen'))
+
+    expect(screen.getByRole('button', { name: '🎤 Inspreken (M)' })).toBeTruthy()
+    expect(screen.getByPlaceholderText(/Spreek in of typ hier je antwoord/)).toBeTruthy()
+    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition
+  })
+
   it('Oefenen shows a card: Space shows the options, 2 marks it Goed', () => {
     renderTab()
 

@@ -56,7 +56,7 @@ export function IslandPractice({ practice, onRestart }: Props) {
         </div>
       )}
       <p className="text-3xl font-bold tracking-tight text-gray-900 text-center">{current.english}</p>
-      <CardScratchField key={`scratch-${practice.cardIndex}`} revealed={revealed} onReveal={reveal} />
+      <CardScratchField key={`scratch-${practice.cardIndex}`} revealed={revealed} onReveal={reveal} speech />
       {revealed
         ? (
           <>

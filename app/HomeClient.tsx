@@ -29,6 +29,7 @@ import { HerschrijverTab } from './components/HerschrijverTab'
 import { VertalerTab } from './components/VertalerTab'
 import { HandigeLinksTab } from './components/HandigeLinksTab'
 import { NotitiesTab } from './components/NotitiesTab'
+import { GrammaticaTab } from './components/GrammaticaTab'
 import { OefenSessieTab } from './components/OefenSessieTab'
 import { QuizTab } from './components/QuizTab'
 import { ClozeTab } from './components/ClozeTab'
@@ -193,6 +194,7 @@ export default function HomeClient() {
           {activeTab === 'vertaler' && <ErrorBoundary><VertalerTab {...chat} /></ErrorBoundary>}
           {activeTab === 'links' && <ErrorBoundary><HandigeLinksTab {...usefulLinks} isLoggedIn={!!session} /></ErrorBoundary>}
           {activeTab === 'notities' && <ErrorBoundary><NotitiesTab {...notes} isLoggedIn={!!session} /></ErrorBoundary>}
+          {activeTab === 'grammatica' && <ErrorBoundary><GrammaticaTab {...notes} isLoggedIn={!!session} /></ErrorBoundary>}
           {activeTab === 'oefensessie' && (
             <ErrorBoundary>
               <OefenSessieTab
