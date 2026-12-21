@@ -26,6 +26,7 @@ export interface AppConfig {
   }
   auth: {
     nextAuthSecret: string
+    adminEmail: string
     oauth2Providers: {
       google: {
         clientId: string

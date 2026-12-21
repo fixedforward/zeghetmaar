@@ -1,16 +1,27 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { getEmptyTestDbAsync, startMemoryMongoAsync, stopMemoryMongoAsync } from './helpers/memoryMongo'
-import { createMongoStore, ensureMongoIndexesAsync } from '../lib/store/mongoStore'
-import { UserEmailTakenError, type AppStore } from '../lib/store/types'
+import { createGlobalMongoStore, createMongoStore, ensureMongoIndexesAsync } from '../lib/store/mongoStore'
+import { UserEmailTakenError, type AppStore, type UserStore } from '../lib/store/types'
 import type { Phrase } from '../types'
 
-// Each entry gives a fresh, empty store. Every store must pass every test below.
-const stores: [name: string, createEmptyStoreAsync: () => Promise<AppStore>][] = [
+const USER_A = 'user-a'
+const USER_B = 'user-b'
+
+interface EmptyStores {
+  store: AppStore
+  otherUserStore: UserStore
+}
+
+// Each entry gives a fresh, empty store, plus a store of another user on the same data. Every store must pass every test below.
+const stores: [name: string, createEmptyStoresAsync: () => Promise<EmptyStores>][] = [
   ['mongodb', async () => {
     const db = await getEmptyTestDbAsync()
     await ensureMongoIndexesAsync(db)
-    return createMongoStore(async () => db)
+    return {
+      store: { ...createGlobalMongoStore(async () => db), ...createMongoStore(async () => db, USER_A) },
+      otherUserStore: createMongoStore(async () => db, USER_B),
+    }
   }],
 ]
 
@@ -30,13 +41,14 @@ function newPhrase(word: string, extra: Partial<Omit<Phrase, 'id'>> = {}): Omit<
   }
 }
 
-describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
+describe.each(stores)('%s store', (_name, createEmptyStoresAsync) => {
   let store: AppStore
+  let otherUserStore: UserStore
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(NOW))
-    store = await createEmptyStoreAsync()
+    ;({ store, otherUserStore } = await createEmptyStoresAsync())
   })
 
   afterEach(() => {
@@ -540,6 +552,113 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
       expect(first).toEqual({ ...ann, isAdmin: true })
       expect(second).toEqual(first)
       expect(await store.users.listAsync()).toEqual([first])
+    })
+  })
+
+  describe('data per user', () => {
+    it('another user does not see a phrase, and can add the same one', async () => {
+      const fiets = await store.phrases.insertAsync(newPhrase('fiets'))
+
+      expect(await otherUserStore.phrases.getAllAsync()).toEqual([])
+      expect(await otherUserStore.phrases.findByNormalizedWordAsync('fiets')).toBeNull()
+      const theirs = await otherUserStore.phrases.insertAsync(newPhrase('fiets'))
+
+      expect(theirs.id).not.toBe(fiets.id)
+      expect(await store.phrases.getAllAsync()).toEqual([fiets])
+      expect(await otherUserStore.phrases.getAllAsync()).toEqual([theirs])
+    })
+
+    it("another user cannot update or delete a phrase, and A's phrase stays as it was", async () => {
+      const fiets = await store.phrases.insertAsync(newPhrase('fiets'))
+
+      expect(await otherUserStore.phrases.updateAsync(fiets.id, { isFavorite: true })).toBeNull()
+      expect(await otherUserStore.phrases.deleteAsync(fiets.id)).toBeNull()
+
+      expect(await store.phrases.getAllAsync()).toEqual([fiets])
+    })
+
+    it('renameTagAsync and deleteTagAsync change only the phrases of the caller', async () => {
+      const mine = await store.phrases.insertAsync(newPhrase('a', { tags: ['werk'] }))
+      const theirs = await otherUserStore.phrases.insertAsync(newPhrase('b', { tags: ['werk'] }))
+
+      expect(await store.phrases.renameTagAsync('werk', 'kantoor')).toBe(1)
+      expect(await otherUserStore.phrases.getAllAsync()).toEqual([theirs])
+
+      expect(await otherUserStore.phrases.deleteTagAsync('werk')).toBe(1)
+      expect((await store.phrases.getAllAsync())[0]).toMatchObject({ id: mine.id, tags: ['kantoor'] })
+    })
+
+    it('practice days are per user: both can mark the same date, and unmarking leaves the other', async () => {
+      await store.practiceLog.markDateAsync('luisteren', '2026-09-19')
+
+      expect(await otherUserStore.practiceLog.getDatesAsync('luisteren')).toEqual([])
+      expect(await otherUserStore.practiceLog.markDateAsync('luisteren', '2026-09-19')).toEqual(['2026-09-19'])
+      expect(await otherUserStore.practiceLog.unmarkDateAsync('luisteren', '2026-09-19')).toEqual([])
+
+      expect(await store.practiceLog.getDatesAsync('luisteren')).toEqual(['2026-09-19'])
+    })
+
+    type Item = { id: string }
+    interface ListAccess {
+      addAsync(s: UserStore): Promise<Item[]>
+      getAllAsync(s: UserStore): Promise<Item[]>
+      updateAsync(s: UserStore, id: string): Promise<Item[]>
+      deleteAsync(s: UserStore, id: string): Promise<Item[]>
+    }
+    const listStores: [name: string, access: ListAccess][] = [
+      ['listening links', {
+        addAsync: s => s.listeningLinks.addAsync('Journaal', 'https://youtu.be/a'),
+        getAllAsync: s => s.listeningLinks.getAllAsync(),
+        updateAsync: (s, id) => s.listeningLinks.updateAsync(id, { positionSeconds: 10 }),
+        deleteAsync: (s, id) => s.listeningLinks.deleteAsync(id),
+      }],
+      ['language islands', {
+        addAsync: s => s.languageIslands.addAsync('How are you?'),
+        getAllAsync: s => s.languageIslands.getAllAsync(),
+        updateAsync: (s, id) => s.languageIslands.updateAsync(id, { english: 'Changed' }),
+        deleteAsync: (s, id) => s.languageIslands.deleteAsync(id),
+      }],
+      ['useful links', {
+        addAsync: s => s.usefulLinks.addAsync('NT2 schrijven', 'https://docs.google.com/a'),
+        getAllAsync: s => s.usefulLinks.getAllAsync(),
+        updateAsync: (s, id) => s.usefulLinks.updateAsync(id, { title: 'Changed' }),
+        deleteAsync: (s, id) => s.usefulLinks.deleteAsync(id),
+      }],
+      ['notes', {
+        addAsync: s => s.notes.addAsync('Eerste', 'tekst'),
+        getAllAsync: s => s.notes.getAllAsync(),
+        updateAsync: (s, id) => s.notes.updateAsync(id, { text: 'Changed' }),
+        deleteAsync: (s, id) => s.notes.deleteAsync(id),
+      }],
+      ['grammar topics', {
+        addAsync: s => s.grammarTopics.addAsync('Eerste', 'tekst'),
+        getAllAsync: s => s.grammarTopics.getAllAsync(),
+        updateAsync: (s, id) => s.grammarTopics.updateAsync(id, { text: 'Changed' }),
+        deleteAsync: (s, id) => s.grammarTopics.deleteAsync(id),
+      }],
+    ]
+
+    it.each(listStores)('%s: another user does not see the item, and cannot change or delete it', async (_listName, list) => {
+      const mine = await list.addAsync(store)
+
+      expect(await list.getAllAsync(otherUserStore)).toEqual([])
+      expect(await list.updateAsync(otherUserStore, mine[0].id)).toEqual([])
+      expect(await list.deleteAsync(otherUserStore, mine[0].id)).toEqual([])
+
+      expect(await list.getAllAsync(store)).toEqual(mine)
+    })
+
+    it('hard-to-hear lines are per user', async () => {
+      const mine = await store.hardToHear.addAsync('Het Journaal', 'Dat zie je wel vaker.', 12.5)
+
+      expect(await otherUserStore.hardToHear.getForVideoAsync('Het Journaal')).toEqual([])
+      expect(await otherUserStore.hardToHear.getAllByVideoAsync()).toEqual({})
+      const theirs = await otherUserStore.hardToHear.addAsync('Het Journaal', 'Dat zie je wel vaker.', 12.5)
+      expect(theirs).toHaveLength(1)
+      expect(theirs[0].id).not.toBe(mine[0].id)
+
+      expect(await otherUserStore.hardToHear.deleteAsync('Het Journaal', mine[0].id)).toEqual(theirs)
+      expect(await store.hardToHear.getForVideoAsync('Het Journaal')).toEqual(mine)
     })
   })
 

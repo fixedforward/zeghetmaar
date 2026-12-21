@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import type { Db } from 'mongodb'
-import { getEmptyTestDbAsync, startMemoryMongoAsync, stopMemoryMongoAsync } from './helpers/memoryMongo'
+import { getEmptyTestDbAsync, startMemoryMongoAsync, stopMemoryMongoAsync, TEST_USER_ID } from './helpers/memoryMongo'
 import { createMongoStore, ensureMongoIndexesAsync } from '../lib/store/mongoStore'
 import type { Phrase } from '../types'
 
@@ -27,10 +27,20 @@ describe('mongo store', () => {
 
   it('rejects a second phrase with the same normalizedWord', async () => {
     await ensureMongoIndexesAsync(db)
-    const store = createMongoStore(async () => db)
+    const store = createMongoStore(async () => db, TEST_USER_ID)
     await store.phrases.insertAsync(newPhrase('fiets'))
 
     await expect(store.phrases.insertAsync(newPhrase('fiets'))).rejects.toThrow(/E11000|duplicate key/)
+  })
+
+  it('saves the userId in the stored phrase and leaves it out of the returned phrase', async () => {
+    const store = createMongoStore(async () => db, TEST_USER_ID)
+
+    const fiets = await store.phrases.insertAsync(newPhrase('fiets'))
+
+    expect(fiets).not.toHaveProperty('userId')
+    expect(await db.collection('phrases').findOne({ _id: fiets.id } as never)).toMatchObject({ userId: TEST_USER_ID })
+    expect(await store.phrases.getAllAsync()).toEqual([fiets])
   })
 
   it('ensureMongoIndexesAsync can run twice', async () => {

@@ -1,5 +1,5 @@
 import { getMongoDbAsync } from '../mongoClient'
-import { createMongoStore } from './mongoStore'
+import { createGlobalMongoStore, createMongoStore } from './mongoStore'
 import type { AppStore } from './types'
 
-export const store: AppStore = createMongoStore(getMongoDbAsync)
+export const store: AppStore = { ...createGlobalMongoStore(getMongoDbAsync), ...createMongoStore(getMongoDbAsync, '') }

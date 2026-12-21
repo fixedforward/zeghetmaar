@@ -117,7 +117,7 @@ export interface UsersStore {
   ensureAdminAsync(email: string): Promise<AppUser>
 }
 
-export interface AppStore {
+export interface UserStore {
   phrases: PhraseStore
   practiceLog: PracticeLogStore
   // Newest first.
@@ -131,6 +131,11 @@ export interface AppStore {
   // Newest first; separate from the notes.
   grammarTopics: ListStore<GrammarTopic, NoteUpdate, [title: string, text: string]>
   hardToHear: HardToHearStore
-  settings: SettingsStore
-  users: UsersStore
 }
+
+export interface GlobalStore {
+  users: UsersStore
+  settings: SettingsStore
+}
+
+export type AppStore = GlobalStore & UserStore

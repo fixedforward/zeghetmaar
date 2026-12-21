@@ -5,7 +5,7 @@ import { hasTag, listeningVideoKey, normalizeTags, withoutTag } from '../storedD
 import type { GrammarTopic, HardToHearPhrase, LanguageIsland, ListeningLink, Note, Phrase, UsefulLink } from '../../types'
 import {
   UserEmailTakenError,
-  type AppStore,
+  type GlobalStore,
   type AppUser,
   type BedrockSettings,
   type HardToHearStore,
@@ -20,6 +20,7 @@ import {
   type UserDriveFolders,
   type UserPreferences,
   type UsersStore,
+  type UserStore,
 } from './types'
 
 const COLLECTIONS = {
@@ -364,7 +365,14 @@ function createUsersStore(getDbAsync: GetDbAsync, now: () => string): UsersStore
   }
 }
 
-export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
+export function createGlobalMongoStore(getDbAsync: GetDbAsync): GlobalStore {
+  return {
+    settings: createSettingsStore(getDbAsync),
+    users: createUsersStore(getDbAsync, () => new Date().toISOString()),
+  }
+}
+
+export function createMongoStore(getDbAsync: GetDbAsync, userId: string): UserStore {
   const now = () => new Date().toISOString()
   const newTitleTextItem = (title: string, text: string) => {
     const createdAt = now()
@@ -401,8 +409,6 @@ export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
       getDbAsync, COLLECTIONS.grammarTopics, NEWEST_FIRST, newTitleTextItem, withUpdatedAt,
     ),
     hardToHear: createHardToHearStore(getDbAsync),
-    settings: createSettingsStore(getDbAsync),
-    users: createUsersStore(getDbAsync, now),
   }
 }
 

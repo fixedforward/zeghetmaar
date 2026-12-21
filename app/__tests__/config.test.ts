@@ -9,8 +9,9 @@ const validConfig = vi.hoisted(() => ({
   },
   auth: {
     nextAuthSecret: 'secret',
+    adminEmail: 'me@example.com' as string | undefined,
     oauth2Providers: {
-      google: { clientId: 'id', clientSecret: 'secret', allowedEmails: ['me@example.com'] },
+      google: { clientId: 'id', clientSecret: 'secret' } as Record<string, unknown>,
     },
   },
 }))
@@ -47,6 +48,25 @@ describe('validateConfig', () => {
 
   it('throws when the service account is missing', () => {
     expect(() => validateConfig(withDatabase({ serviceAccount: undefined }))).toThrow(/database\.serviceAccount/)
+  })
+
+  it('keeps the admin email', () => {
+    expect(validateConfig(validConfig).auth.adminEmail).toBe('me@example.com')
+  })
+
+  it('throws when the admin email is missing or empty', () => {
+    const withAdminEmail = (adminEmail: unknown) => ({ ...validConfig, auth: { ...validConfig.auth, adminEmail } })
+
+    expect(() => validateConfig(withAdminEmail(undefined))).toThrow(/auth\.adminEmail/)
+    expect(() => validateConfig(withAdminEmail(''))).toThrow(/auth\.adminEmail/)
+  })
+
+  it('ignores a leftover allowedEmails', () => {
+    const google = { ...validConfig.auth.oauth2Providers.google, allowedEmails: ['old@example.com'] }
+
+    const result = validateConfig({ ...validConfig, auth: { ...validConfig.auth, oauth2Providers: { google } } })
+
+    expect(result.auth.oauth2Providers.google).not.toHaveProperty('allowedEmails')
   })
 
   it('keeps an optional bedrock provider', () => {

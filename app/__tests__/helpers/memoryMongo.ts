@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach } from 'vitest'
 import { MongoClient, type Db } from 'mongodb'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
-import { createMongoStore, ensureMongoIndexesAsync } from '../../lib/store/mongoStore'
+import { createGlobalMongoStore, createMongoStore, ensureMongoIndexesAsync } from '../../lib/store/mongoStore'
 import type { AppStore } from '../../lib/store/types'
 
 const TEST_DB_NAME = 'zeghetmaar_test'
+
+export const TEST_USER_ID = 'test-user'
 
 let server: MongoMemoryServer | null = null
 let client: MongoClient | null = null
@@ -35,6 +37,6 @@ export function useMemoryMongoStore(store: AppStore): void {
   beforeEach(async () => {
     const db = await getEmptyTestDbAsync()
     await ensureMongoIndexesAsync(db)
-    Object.assign(store, createMongoStore(async () => db))
+    Object.assign(store, createGlobalMongoStore(async () => db), createMongoStore(async () => db, TEST_USER_ID))
   })
 }
