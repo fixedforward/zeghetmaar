@@ -1,11 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { usePicturePractice, PICTURE_PRACTICE_SIZE_STORAGE_KEY, SECONDS_PER_PICTURE } from '../hooks/usePicturePractice'
+import { usePicturePractice, SECONDS_PER_PICTURE } from '../hooks/usePicturePractice'
 import * as requeue from '../lib/requeue'
+import { createPreferencesServer } from './helpers/preferencesServer'
 import type { VocabularyPicture } from '../types'
+import type { UserPreferences } from '../lib/store/types'
+
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated', data: { user: { email: 'ann@example.com' } } }) }))
 
 const picture = (n: number): VocabularyPicture => ({ id: `p${n}`, name: `${n}.jpg`, topic: 'Keuken', textFileId: null })
 const pictures = Array.from({ length: 8 }, (_, i) => picture(i + 1))
+
+async function flushAsync() {
+  for (let i = 0; i < 3; i++) await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+}
+
+function renderPractice(preferences: UserPreferences = {}, onPractice?: () => void) {
+  const server = createPreferencesServer(preferences)
+  return { ...renderHook(() => usePicturePractice(onPractice), { wrapper: server.wrapper }), puts: server.puts }
+}
 
 describe('usePicturePractice', () => {
   beforeEach(() => {
@@ -15,6 +28,7 @@ describe('usePicturePractice', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   it('starts with all pictures in random order by default and returns them', () => {
@@ -29,19 +43,49 @@ describe('usePicturePractice', () => {
     expect(result.current.revealed).toBe(false)
   })
 
-  it('remembers alle', () => {
-    localStorage.setItem(PICTURE_PRACTICE_SIZE_STORAGE_KEY, '3')
-    const { result } = renderHook(() => usePicturePractice())
+  it('remembers alle on the server', async () => {
+    const { result } = renderPractice({ picturePracticeSize: 3 })
+    await flushAsync()
+    expect(result.current.size).toBe(3)
 
     act(() => { result.current.setSize(Infinity) })
-    const { result: later } = renderHook(() => usePicturePractice())
 
+    expect(result.current.size).toBe(Infinity)
+  })
+
+  it('saves alle as 0 and reads 0 as alle', async () => {
+    const { result, puts } = renderPractice({ picturePracticeSize: 3 })
+    await flushAsync()
+
+    act(() => { result.current.setSize(Infinity) })
+    await flushAsync()
+    expect(puts()).toEqual([{ picturePracticeSize: 0 }])
+
+    const { result: later } = renderPractice({ picturePracticeSize: 0 })
+    await flushAsync()
     expect(later.current.size).toBe(Infinity)
   })
 
-  it('uses the remembered number of pictures', () => {
-    localStorage.setItem(PICTURE_PRACTICE_SIZE_STORAGE_KEY, '5')
-    const { result } = renderHook(() => usePicturePractice())
+  it('saves the chosen number on the server', async () => {
+    const { result, puts } = renderPractice()
+    await flushAsync()
+
+    act(() => { result.current.setSize(5) })
+    await flushAsync()
+
+    expect(puts()).toEqual([{ picturePracticeSize: 5 }])
+  })
+
+  it('ignores a saved number that is not an option', async () => {
+    const { result } = renderPractice({ picturePracticeSize: 7 })
+    await flushAsync()
+
+    expect(result.current.size).toBe(Infinity)
+  })
+
+  it('uses the number of pictures saved on the server', async () => {
+    const { result } = renderPractice({ picturePracticeSize: 5 })
+    await flushAsync()
 
     act(() => { result.current.start(pictures) })
 
@@ -57,9 +101,10 @@ describe('usePicturePractice', () => {
     expect(result.current.revealed).toBe(true)
   })
 
-  it('goes to the next picture only after the meaning is shown, marks the day and finishes', () => {
+  it('goes to the next picture only after the meaning is shown, marks the day and finishes', async () => {
     const onPractice = vi.fn()
-    const { result } = renderHook(() => usePicturePractice(onPractice))
+    const { result, puts } = renderPractice({}, onPractice)
+    await flushAsync()
     act(() => { result.current.setSize(1) })
     act(() => { result.current.start(pictures) })
 
@@ -72,7 +117,8 @@ describe('usePicturePractice', () => {
 
     expect(onPractice).toHaveBeenCalledOnce()
     expect(result.current.finished).toBe(true)
-    expect(localStorage.getItem(PICTURE_PRACTICE_SIZE_STORAGE_KEY)).toBe('1')
+    await flushAsync()
+    expect(puts()).toEqual([{ picturePracticeSize: 1 }])
   })
 
   it('removes the current picture without counting it and stays on the same place', () => {

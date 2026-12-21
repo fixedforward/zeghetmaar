@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { useIslandPractice, PRACTICE_SIZE, PRACTICE_SIZE_STORAGE_KEY, SECONDS_PER_CARD } from '../hooks/useIslandPractice'
+import { useIslandPractice, PRACTICE_SIZE, SECONDS_PER_CARD } from '../hooks/useIslandPractice'
+import { createPreferencesServer } from './helpers/preferencesServer'
 import type { LanguageIsland } from '../types'
+import type { UserPreferences } from '../lib/store/types'
+
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated', data: { user: { email: 'ann@example.com' } } }) }))
 
 vi.mock('../lib/requeue', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/requeue')>()),
@@ -12,6 +16,15 @@ const island = (n: number, options = ['optie']): LanguageIsland =>
   ({ id: `i${n}`, english: `Phrase ${n}`, options, createdAt: '2026-01-01T00:00:00.000Z' })
 
 const islands = Array.from({ length: 12 }, (_, i) => island(i + 1))
+
+async function flushAsync() {
+  for (let i = 0; i < 3; i++) await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+}
+
+function renderPractice(preferences: UserPreferences = {}) {
+  const server = createPreferencesServer(preferences)
+  return { ...renderHook(() => useIslandPractice(), { wrapper: server.wrapper }), puts: server.puts }
+}
 
 function answer(result: { current: ReturnType<typeof useIslandPractice> }, correct: boolean) {
   act(() => { result.current.reveal() })
@@ -26,6 +39,7 @@ describe('useIslandPractice', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   it('starts with random islands that have options', () => {
@@ -130,18 +144,41 @@ describe('useIslandPractice', () => {
     expect(result.current.queueLength).toBe(islands.length)
   })
 
-  it('remembers the chosen number on this device', () => {
-    const { result } = renderHook(() => useIslandPractice())
-    act(() => { result.current.setSize(20) })
-    expect(localStorage.getItem(PRACTICE_SIZE_STORAGE_KEY)).toBe('20')
+  it('remembers the chosen number on the server', async () => {
+    const { result, puts } = renderPractice()
+    await flushAsync()
 
-    const { result: later } = renderHook(() => useIslandPractice())
-    expect(later.current.size).toBe(20)
+    act(() => { result.current.setSize(20) })
+
+    expect(result.current.size).toBe(20)
+    await flushAsync()
+    expect(puts()).toEqual([{ islandPracticeSize: 20 }])
   })
 
-  it('ignores a stored number that is not an option', () => {
-    localStorage.setItem(PRACTICE_SIZE_STORAGE_KEY, '7')
-    const { result } = renderHook(() => useIslandPractice())
+  it('uses the number saved on the server', async () => {
+    const { result } = renderPractice({ islandPracticeSize: 5 })
+    await flushAsync()
+
+    expect(result.current.size).toBe(5)
+  })
+
+  it('saves alle as 0 and reads 0 as alle', async () => {
+    const { result, puts } = renderPractice()
+    await flushAsync()
+
+    act(() => { result.current.setSize(Infinity) })
+    await flushAsync()
+    expect(puts()).toEqual([{ islandPracticeSize: 0 }])
+
+    const { result: later } = renderPractice({ islandPracticeSize: 0 })
+    await flushAsync()
+    expect(later.current.size).toBe(Infinity)
+  })
+
+  it('ignores a saved number that is not an option', async () => {
+    const { result } = renderPractice({ islandPracticeSize: 7 })
+    await flushAsync()
+
     expect(result.current.size).toBe(PRACTICE_SIZE)
   })
 

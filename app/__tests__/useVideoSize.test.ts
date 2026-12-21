@@ -1,37 +1,54 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
-import { useVideoSize, VIDEO_SIZE_STORAGE_KEY } from '../hooks/useVideoSize'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { renderHook, act, waitFor } from '@testing-library/react'
+import { useVideoSize } from '../hooks/useVideoSize'
 import { isVideoSize } from '../lib/videoSize'
+import { createPreferencesServer } from './helpers/preferencesServer'
+import type { UserPreferences } from '../lib/store/types'
+
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated', data: { user: { email: 'ann@example.com' } } }) }))
+
+function renderSize(preferences: UserPreferences = {}) {
+  const server = createPreferencesServer(preferences)
+  return { ...renderHook(() => useVideoSize(), { wrapper: server.wrapper }), puts: server.puts }
+}
 
 describe('useVideoSize', () => {
   beforeEach(() => {
     localStorage.clear()
   })
 
-  it('defaults to groot', () => {
-    const { result } = renderHook(() => useVideoSize())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('defaults to groot', async () => {
+    const { result } = renderSize()
+    await act(async () => {})
+
     expect(result.current.size).toBe('groot')
   })
 
-  it('loads a saved size', () => {
-    localStorage.setItem(VIDEO_SIZE_STORAGE_KEY, 'klein')
-    const { result } = renderHook(() => useVideoSize())
-    expect(result.current.size).toBe('klein')
+  it('loads the size saved on the server', async () => {
+    const { result } = renderSize({ videoSize: 'klein' })
+
+    await waitFor(() => expect(result.current.size).toBe('klein'))
   })
 
-  it('ignores an unknown saved value', () => {
-    localStorage.setItem(VIDEO_SIZE_STORAGE_KEY, 'gigantisch')
-    const { result } = renderHook(() => useVideoSize())
+  it('ignores an unknown saved value', async () => {
+    const { result } = renderSize({ videoSize: 'gigantisch' as never })
+    await act(async () => {})
+
     expect(result.current.size).toBe('groot')
   })
 
-  it('setSize changes and saves the size', () => {
-    const { result } = renderHook(() => useVideoSize())
+  it('setSize changes the size and saves it on the server, not in localStorage', async () => {
+    const { result, puts } = renderSize()
 
     act(() => result.current.setSize('maximaal'))
 
     expect(result.current.size).toBe('maximaal')
-    expect(localStorage.getItem(VIDEO_SIZE_STORAGE_KEY)).toBe('maximaal')
+    await waitFor(() => expect(puts()).toEqual([{ videoSize: 'maximaal' }]))
+    expect(localStorage.getItem('luisteren-video-size')).toBeNull()
   })
 })
 
