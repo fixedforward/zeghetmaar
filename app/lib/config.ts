@@ -23,6 +23,9 @@ export interface AppConfig {
     googleVocabularyFolder?: {
       folderId: string
     }
+    googleUsersFolder?: {
+      folderId: string
+    }
   }
   auth: {
     nextAuthSecret: string

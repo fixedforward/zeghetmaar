@@ -4,16 +4,22 @@ import { NextRequest } from 'next/server'
 import { useMemoryMongoStore } from './helpers/memoryMongo'
 import { USER_A, USER_B, addTestUserAsync, loginAs } from './helpers/testUsers'
 import { PASSWORD_TOO_SHORT, verifyPasswordAsync } from '../lib/password'
+import { DRIVE_NOT_CONNECTED } from '../lib/driveBucket'
 import type { AppStore, AppUser, UserStore } from '../lib/store/types'
 
-const { authMock, store, storeForUser } = vi.hoisted(() => ({
+const { authMock, store, storeForUser, ensureFoldersMock } = vi.hoisted(() => ({
   authMock: vi.fn(),
   store: {} as AppStore,
   storeForUser: vi.fn<(userId: string) => UserStore>(),
+  ensureFoldersMock: vi.fn(),
 }))
 
 vi.mock('@/auth', () => ({ auth: authMock }))
 vi.mock('@/app/lib/store', () => ({ store, storeForUser }))
+vi.mock('@/app/lib/userFolders', async importOriginal => ({
+  ...(await importOriginal<typeof import('../lib/userFolders')>()),
+  ensureUserFoldersAsync: ensureFoldersMock,
+}))
 
 import { GET, POST, PUT } from '../api/users/route'
 import { GET as getNotes } from '../api/notes/route'
@@ -33,6 +39,8 @@ describe('/api/users', () => {
   let ann: AppUser
 
   beforeEach(async () => {
+    ensureFoldersMock.mockReset()
+    await store.settings.setDriveBucketAsync({ email: 'bucket@example.com', refreshToken: 'bucket-token' })
     admin = await addTestUserAsync(store, ADMIN, { isAdmin: true })
     ann = await addTestUserAsync(store, USER_A)
     loginAs(authMock, ADMIN)
@@ -74,6 +82,38 @@ describe('/api/users', () => {
     expect(res.status).toBe(201)
     const { users } = await res.json()
     expect(users.map((user: AppUser) => user.email)).toContain(USER_B)
+    expect(await store.users.getByEmailAsync(USER_B)).not.toBeNull()
+  })
+
+  it('POST makes the Drive folders of the new user', async () => {
+    const res = await post({ email: USER_B })
+
+    expect(res.status).toBe(201)
+    expect(ensureFoldersMock).toHaveBeenCalledTimes(1)
+    expect(ensureFoldersMock.mock.calls[0][0]).toMatchObject({ email: USER_B, id: (await store.users.getByEmailAsync(USER_B))!.id })
+  })
+
+  it('POST answers 503 without a Drive bucket and adds nobody', async () => {
+    const noBucket = vi.spyOn(store.settings, 'getDriveBucketAsync').mockResolvedValue(null)
+
+    const res = await post({ email: USER_B })
+
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ error: DRIVE_NOT_CONNECTED })
+    expect(await store.users.getByEmailAsync(USER_B)).toBeNull()
+    expect(ensureFoldersMock).not.toHaveBeenCalled()
+    noBucket.mockRestore()
+  })
+
+  it('POST answers 500 when the folders cannot be made, and the user stays', async () => {
+    ensureFoldersMock.mockRejectedValue(new Error('drive down'))
+
+    const res = await post({ email: USER_B })
+
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({
+      error: 'Gebruiker toegevoegd, maar de Drive-mappen zijn niet gemaakt. Ze worden gemaakt zodra die gebruiker de app opent.',
+    })
     expect(await store.users.getByEmailAsync(USER_B)).not.toBeNull()
   })
 

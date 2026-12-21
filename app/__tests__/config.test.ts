@@ -89,6 +89,16 @@ describe('validateConfig', () => {
     expect(() => validateConfig({ ...validConfig, aiProviders: { openRouterApiKey: 'sk-or-old' } })).not.toThrow()
   })
 
+  it('keeps the optional users folder', () => {
+    const result = validateConfig(withDatabase({ googleUsersFolder: { folderId: 'users-1' } }))
+
+    expect(result.database.googleUsersFolder?.folderId).toBe('users-1')
+  })
+
+  it('accepts a config without a users folder', () => {
+    expect(validateConfig(withDatabase({})).database.googleUsersFolder).toBeUndefined()
+  })
+
   it('ignores a leftover provider key', () => {
     expect(() => validateConfig(withDatabase({ provider: 'mongodb' }))).not.toThrow()
   })
