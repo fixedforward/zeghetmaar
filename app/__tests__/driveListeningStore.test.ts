@@ -2,13 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const filesListMock = vi.fn()
 const filesGetMock = vi.fn()
-const allHardToHearMock = vi.fn()
 
 vi.mock('../lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock } }),
 }))
 vi.mock('../lib/store', () => ({
-  store: { hardToHear: { getAllByVideoAsync: () => allHardToHearMock() } },
+  store: { hardToHear: { getAllByVideoAsync: async () => ({}) } },
 }))
 
 vi.mock('../lib/config', () => ({ config: { database: { googleListeningFolder: { folderId: 'root1' } } } }))
@@ -188,11 +187,11 @@ describe('hard-to-hear videos', () => {
     ])
   })
 
-  it('getHardToHearVideosAsync reads the tree and the saved lines', async () => {
+  it('getHardToHearVideosAsync reads the tree and the lines from the given store', async () => {
     mockDrive({ root1: [file('v1', 'Het Journaal.mp4')] })
-    allHardToHearMock.mockResolvedValue({ hetjournaal: [line('a')] })
+    const getAllByVideoAsync = vi.fn().mockResolvedValue({ hetjournaal: [line('a')] })
 
-    expect(await getHardToHearVideosAsync('root1')).toEqual([
+    expect(await getHardToHearVideosAsync('root1', { getAllByVideoAsync })).toEqual([
       { key: 'hetjournaal', name: 'Het Journaal', folderId: 'root1', fileId: 'v1', phrases: [line('a')] },
     ])
   })

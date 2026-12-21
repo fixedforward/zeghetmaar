@@ -1,13 +1,17 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
-const { config, createMock, getBedrockMock } = vi.hoisted(() => ({
+const { config, createMock, getBedrockMock, requireUserMock } = vi.hoisted(() => ({
   config: { aiProviders: {} as { bedrock?: { apiKey: string; region: string } } },
   createMock: vi.fn(),
   getBedrockMock: vi.fn(),
+  requireUserMock: vi.fn(),
 }))
 
+vi.mock('@/auth', () => ({ auth: vi.fn() }))
+vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
 vi.mock('@/app/lib/store', () => ({ store: { settings: { getBedrockAsync: getBedrockMock } } }))
 vi.mock('@anthropic-ai/bedrock-sdk', () => ({
@@ -24,12 +28,31 @@ function chatRequest(body: Record<string, unknown>): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  requireUserMock.mockImplementation(async () => loggedInAs())
   config.aiProviders.bedrock = { apiKey: 'bedrock-key', region: 'eu-west-1' }
   getBedrockMock.mockResolvedValue(null)
   createMock.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Dag!' }] })
 })
 
 describe('POST /api/chat', () => {
+  it('requires login', async () => {
+    requireUserMock.mockImplementation(async () => loggedOut())
+
+    const res = await POST(chatRequest({ prompt: 'Vertaal', text: 'Bye' }))
+
+    expect(res.status).toBe(401)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 403 for a user without access', async () => {
+    requireUserMock.mockImplementation(async () => noAccess())
+
+    const res = await POST(chatRequest({ prompt: 'Vertaal', text: 'Bye' }))
+
+    expect(res.status).toBe(403)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
   it('answers through Bedrock with the configured key and region', async () => {
     const res = await POST(chatRequest({ prompt: 'Vertaal', text: 'Bye', model: 'eu.anthropic.claude-haiku-5-5' }))
 

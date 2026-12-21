@@ -2,11 +2,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Readable } from 'stream'
 import { NextRequest } from 'next/server'
+import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
 const {
-  authMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, getRefreshTokenMock, bedrockConfigMock, bedrockChatMock, config,
+  authMock, requireUserMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, getRefreshTokenMock, bedrockConfigMock, bedrockChatMock, config,
 } = vi.hoisted(() => ({
   authMock: vi.fn(),
+  requireUserMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
   filesUpdateMock: vi.fn(),
@@ -19,6 +21,7 @@ const {
 }))
 
 vi.mock('@/auth', () => ({ auth: authMock }))
+vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
 vi.mock('@/app/lib/store', () => ({ store: { settings: { getGoogleRefreshTokenAsync: getRefreshTokenMock } } }))
 vi.mock('@/app/lib/driveClient', () => ({
@@ -48,21 +51,54 @@ function postForm(handler: (req: NextRequest) => Promise<Response>, fields: Reco
 
 beforeEach(() => {
   vi.resetAllMocks()
-  authMock.mockResolvedValue({ user: { email: 'me@example.com' } })
+  authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
+  requireUserMock.mockImplementation(async () => loggedInAs())
   config.database = { googleVocabularyFolder: { folderId: 'root' } }
 })
 
-describe('GET /api/vocabulary', () => {
-  it('requires login', async () => {
-    authMock.mockResolvedValue(null)
+const putText = (id: string) => putImageText(
+  new NextRequest(`http://localhost/api/vocabulary/image/${id}`, { method: 'PUT', body: JSON.stringify({ text: 'x' }) }),
+  { params: Promise.resolve({ id }) },
+)
 
-    expect((await listTopics()).status).toBe(401)
-    expect((await withId(getImage, VALID_ID)).status).toBe(401)
-    expect((await withId(getText, VALID_ID)).status).toBe(401)
-    expect((await withId(deleteImage, VALID_ID)).status).toBe(401)
-    expect(filesListMock).not.toHaveBeenCalled()
-    expect(filesUpdateMock).not.toHaveBeenCalled()
+const everyRoute = () => [
+  () => listTopics(),
+  () => postForm(addPicture, { name: 'kom', topic: 'Keuken', text: 'de kom' }),
+  () => postForm(describePicture, {}),
+  () => withId(getImage, VALID_ID),
+  () => withId(deleteImage, VALID_ID),
+  () => putText(VALID_ID),
+  () => withId(getText, VALID_ID),
+  () => getFolder(),
+]
+
+const expectNoDriveOrAiCalls = () => {
+  expect(filesListMock).not.toHaveBeenCalled()
+  expect(filesGetMock).not.toHaveBeenCalled()
+  expect(filesUpdateMock).not.toHaveBeenCalled()
+  expect(userFilesCreateMock).not.toHaveBeenCalled()
+  expect(userFilesUpdateMock).not.toHaveBeenCalled()
+  expect(getRefreshTokenMock).not.toHaveBeenCalled()
+  expect(bedrockChatMock).not.toHaveBeenCalled()
+}
+
+describe('login and access', () => {
+  it('answers 401 on every route when logged out', async () => {
+    requireUserMock.mockImplementation(async () => loggedOut())
+
+    for (const call of everyRoute()) expect((await call()).status).toBe(401)
+    expectNoDriveOrAiCalls()
   })
+
+  it('answers 403 on every route for a user without access', async () => {
+    requireUserMock.mockImplementation(async () => noAccess())
+
+    for (const call of everyRoute()) expect((await call()).status).toBe(403)
+    expectNoDriveOrAiCalls()
+  })
+})
+
+describe('GET /api/vocabulary', () => {
 
   it('returns 501 when the folder is not configured', async () => {
     config.database = {}
@@ -86,10 +122,7 @@ describe('GET /api/vocabulary/folder', () => {
     expect(await (await getFolder()).json()).toEqual({ url: 'https://drive.google.com/drive/folders/root' })
   })
 
-  it('requires login and a configured folder', async () => {
-    authMock.mockResolvedValueOnce(null)
-    expect((await getFolder()).status).toBe(401)
-
+  it('requires a configured folder', async () => {
     config.database = {}
     expect((await getFolder()).status).toBe(501)
   })
@@ -182,9 +215,7 @@ describe('PUT /api/vocabulary/image/[id]', () => {
     expect(userFilesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'txt1', media: { mimeType: 'text/plain', body: 'de koekenpan' } }))
   })
 
-  it('requires login, a good id, a configured folder and text', async () => {
-    authMock.mockResolvedValueOnce(null)
-    expect((await put(VALID_ID, { text: 'x' })).status).toBe(401)
+  it('requires a good id, a configured folder and text', async () => {
     expect((await put('../etc', { text: 'x' })).status).toBe(400)
     expect((await put(VALID_ID, { text: '  ' })).status).toBe(400)
     expect((await put(VALID_ID, { text: 3 })).status).toBe(400)
@@ -247,14 +278,11 @@ describe('POST /api/vocabulary', () => {
     const res = await postForm(addPicture, fields)
 
     expect(res.status).toBe(200)
-    expect(getRefreshTokenMock).toHaveBeenCalledWith('me@example.com')
+    expect(getRefreshTokenMock).toHaveBeenCalledWith(TEST_USER.email)
     expect(userFilesCreateMock.mock.calls.map(([args]) => args.requestBody.name)).toEqual(['kom.jpg', 'kom.txt'])
   })
 
-  it('requires login and a configured folder', async () => {
-    authMock.mockResolvedValueOnce(null)
-    expect((await postForm(addPicture, fields)).status).toBe(401)
-
+  it('requires a configured folder', async () => {
     config.database = {}
     expect((await postForm(addPicture, fields)).status).toBe(501)
     expect(userFilesCreateMock).not.toHaveBeenCalled()
@@ -310,10 +338,7 @@ describe('POST /api/vocabulary/describe', () => {
     expect(content[0]).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: Buffer.from('jpg').toString('base64') } })
   })
 
-  it('requires login, Bedrock and a picture', async () => {
-    authMock.mockResolvedValueOnce(null)
-    expect((await postForm(describePicture, {})).status).toBe(401)
-
+  it('requires Bedrock and a picture', async () => {
     bedrockConfigMock.mockResolvedValueOnce(null)
     expect((await postForm(describePicture, {})).status).toBe(500)
 

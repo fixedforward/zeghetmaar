@@ -2,15 +2,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Readable } from 'stream'
 import { NextRequest } from 'next/server'
+import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
-const { authMock, filesListMock, filesGetMock, config } = vi.hoisted(() => ({
+const { authMock, requireUserMock, filesListMock, filesGetMock, config } = vi.hoisted(() => ({
   authMock: vi.fn(),
+  requireUserMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
   config: { database: {} as { googleListeningFolder?: { folderId: string } } },
 }))
 
 vi.mock('@/auth', () => ({ auth: authMock }))
+vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
 vi.mock('@/app/lib/store', () => ({ store: {} }))
 vi.mock('@/app/lib/driveClient', () => ({
@@ -36,15 +39,25 @@ const lessonRequest = (folderId: string, fileId?: string) =>
 describe('GET /api/luisteren/media/[id]', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    authMock.mockResolvedValue({ user: { email: 'me@example.com' } })
+    authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
+    requireUserMock.mockImplementation(async () => loggedInAs())
   })
 
   it('requires login', async () => {
-    authMock.mockResolvedValue(null)
+    requireUserMock.mockImplementation(async () => loggedOut())
 
     const res = await mediaRequest('v1')
 
     expect(res.status).toBe(401)
+    expect(filesGetMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 403 for a user without access', async () => {
+    requireUserMock.mockImplementation(async () => noAccess())
+
+    const res = await mediaRequest('v1')
+
+    expect(res.status).toBe(403)
     expect(filesGetMock).not.toHaveBeenCalled()
   })
 
@@ -99,13 +112,22 @@ describe('GET /api/luisteren/media/[id]', () => {
 describe('GET /api/luisteren/lessons/[folderId]', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    authMock.mockResolvedValue({ user: { email: 'me@example.com' } })
+    authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
+    requireUserMock.mockImplementation(async () => loggedInAs())
   })
 
   it('requires login', async () => {
-    authMock.mockResolvedValue(null)
+    requireUserMock.mockImplementation(async () => loggedOut())
 
     expect((await lessonRequest('f1', 'v1')).status).toBe(401)
+    expect(filesListMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 403 for a user without access', async () => {
+    requireUserMock.mockImplementation(async () => noAccess())
+
+    expect((await lessonRequest('f1', 'v1')).status).toBe(403)
+    expect(filesListMock).not.toHaveBeenCalled()
   })
 
   it('needs a valid file id', async () => {
@@ -158,14 +180,23 @@ describe('GET /api/luisteren/lessons/[folderId]', () => {
 describe('GET /api/luisteren/tree', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    authMock.mockResolvedValue({ user: { email: 'me@example.com' } })
+    authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
+    requireUserMock.mockImplementation(async () => loggedInAs())
     config.database = { googleListeningFolder: { folderId: 'root1' } }
   })
 
   it('requires login', async () => {
-    authMock.mockResolvedValue(null)
+    requireUserMock.mockImplementation(async () => loggedOut())
 
     expect((await getTree()).status).toBe(401)
+    expect(filesListMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 403 for a user without access', async () => {
+    requireUserMock.mockImplementation(async () => noAccess())
+
+    expect((await getTree()).status).toBe(403)
+    expect(filesListMock).not.toHaveBeenCalled()
   })
 
   it('says so when no listening folder is configured', async () => {
