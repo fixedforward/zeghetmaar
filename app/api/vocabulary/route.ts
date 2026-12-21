@@ -7,6 +7,7 @@ import { DRIVE_NOT_CONNECTED } from '@/app/lib/driveBucket'
 import { isInvalidGrantError } from '@/app/lib/googleDriveAuth'
 import { isValidPictureName, readUploadedPictureAsync } from '@/app/lib/pictureUpload'
 import { store } from '@/app/lib/store'
+import { storageFullResponseAsync } from '@/app/lib/storageQuota'
 import { requireUserFoldersAsync } from '@/app/lib/userFolders'
 
 export async function GET() {
@@ -57,6 +58,9 @@ export async function POST(req: NextRequest) {
 
   const bucket = await store.settings.getDriveBucketAsync()
   if (!bucket) return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
+
+  const full = await storageFullResponseAsync(folders, picture.data.length)
+  if (full) return full
 
   try {
     await addVocabularyPictureAsync(folders.vocabulary, bucket.refreshToken, { topic, name, text, ...picture })

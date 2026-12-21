@@ -62,6 +62,31 @@ export async function readDriveTextFileAsync(fileId: string): Promise<string> {
   return res.data as string
 }
 
-export async function getFolderUsageBytesAsync(_folderId: string, _skipFolderIds: string[]): Promise<number> {
-  throw new Error('Not implemented')
+// Adds up the size of every file under the folder; Google-native files have no size and count as 0.
+export async function getFolderUsageBytesAsync(folderId: string, skipFolderIds: string[]): Promise<number> {
+  const drive = getDriveClient()
+  let total = 0
+  let pageToken: string | undefined
+  do {
+    const res = await drive.files.list({
+      q: `'${folderId}' in parents and trashed = false`,
+      fields: 'nextPageToken, files(id, mimeType, size)',
+      pageSize: 1000,
+      pageToken,
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+      corpora: 'allDrives',
+    })
+    const subfolders: string[] = []
+    for (const file of res.data.files ?? []) {
+      if (file.mimeType === FOLDER_MIME) {
+        if (file.id && !skipFolderIds.includes(file.id)) subfolders.push(file.id)
+      } else {
+        total += Number(file.size ?? 0)
+      }
+    }
+    for (const id of subfolders) total += await getFolderUsageBytesAsync(id, skipFolderIds)
+    pageToken = res.data.nextPageToken ?? undefined
+  } while (pageToken)
+  return total
 }

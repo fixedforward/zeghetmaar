@@ -1,4 +1,5 @@
 import { useId, useState, type DragEvent } from 'react'
+import { FolderSelect } from './FolderSelect'
 import type { usePictureUpload } from '../hooks/usePictureUpload'
 
 type Props = {
@@ -10,7 +11,7 @@ const LABEL = 'block text-sm font-medium text-gray-700 mb-1'
 const SECONDARY_BUTTON = 'px-4 py-2 text-sm rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50'
 
 export function PictureUploadForm({ upload, topicNames }: Props) {
-  const topicListId = useId()
+  const formId = useId()
   const fileInputId = useId()
   const [dragging, setDragging] = useState(false)
   const name = upload.name.trim() || 'naam'
@@ -74,24 +75,17 @@ export function PictureUploadForm({ upload, topicNames }: Props) {
       </div>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
+          <FolderSelect
+            label="Onderwerp"
+            value={upload.topic}
+            onChange={upload.setTopic}
+            options={topicNames}
+            placeholder="Kies of typ een nieuw onderwerp"
+          />
           <div>
-            <label htmlFor={`${topicListId}-topic`} className={LABEL}>Onderwerp</label>
+            <label htmlFor={`${formId}-name`} className={LABEL}>Naam</label>
             <input
-              id={`${topicListId}-topic`}
-              list={topicListId}
-              value={upload.topic}
-              onChange={e => upload.setTopic(e.target.value)}
-              placeholder="Kies of typ een nieuw onderwerp"
-              className="w-full p-2 border rounded text-sm bg-white"
-            />
-            <datalist id={topicListId}>
-              {topicNames.map(n => <option key={n} value={n} />)}
-            </datalist>
-          </div>
-          <div>
-            <label htmlFor={`${topicListId}-name`} className={LABEL}>Naam</label>
-            <input
-              id={`${topicListId}-name`}
+              id={`${formId}-name`}
               value={upload.name}
               onChange={e => upload.setName(e.target.value)}
               className="w-full p-2 border rounded text-sm bg-white"
@@ -101,7 +95,7 @@ export function PictureUploadForm({ upload, topicNames }: Props) {
         </div>
         <div>
           <div className="flex items-center justify-between gap-2 mb-1">
-            <label htmlFor={`${topicListId}-text`} className="text-sm font-medium text-gray-700">Betekenis</label>
+            <label htmlFor={`${formId}-text`} className="text-sm font-medium text-gray-700">Betekenis</label>
             <button
               onClick={() => upload.describeAsync()}
               disabled={upload.describing || upload.saving}
@@ -111,7 +105,7 @@ export function PictureUploadForm({ upload, topicNames }: Props) {
             </button>
           </div>
           <textarea
-            id={`${topicListId}-text`}
+            id={`${formId}-text`}
             value={upload.text}
             onChange={e => upload.setText(e.target.value)}
             rows={6}

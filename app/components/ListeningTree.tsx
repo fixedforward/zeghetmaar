@@ -4,7 +4,12 @@ export function listeningPlayerUrl(folderId: string, fileId: string): string {
   return `/luisteren-test?folder=${encodeURIComponent(folderId)}&file=${encodeURIComponent(fileId)}`
 }
 
-export function ListeningTree({ folder }: { folder: ListeningTreeFolder }) {
+type Props = {
+  folder: ListeningTreeFolder
+  onAddSubtitles?: (videoId: string, file: File) => void
+}
+
+export function ListeningTree({ folder, onAddSubtitles }: Props) {
   return (
     <ul className="space-y-1">
       {folder.folders.map(sub => (
@@ -12,7 +17,7 @@ export function ListeningTree({ folder }: { folder: ListeningTreeFolder }) {
           <details>
             <summary className="cursor-pointer text-sm text-gray-700">{sub.name}</summary>
             <div className="pl-5 mt-1">
-              <ListeningTree folder={sub} />
+              <ListeningTree folder={sub} onAddSubtitles={onAddSubtitles} />
             </div>
           </details>
         </li>
@@ -23,6 +28,22 @@ export function ListeningTree({ folder }: { folder: ListeningTreeFolder }) {
             {file.name}
           </a>
           {!file.hasSubtitles && <span className="text-xs text-orange-600">geen ondertitels</span>}
+          {!file.hasSubtitles && onAddSubtitles && (
+            <label className="text-xs text-blue-600 hover:underline cursor-pointer">
+              + Ondertitels
+              <input
+                type="file"
+                accept=".srt"
+                aria-label={`Ondertitels voor ${file.name}`}
+                onChange={e => {
+                  const subtitles = e.target.files?.[0]
+                  if (subtitles) onAddSubtitles(file.id, subtitles)
+                  e.target.value = ''
+                }}
+                className="sr-only"
+              />
+            </label>
+          )}
         </li>
       ))}
     </ul>

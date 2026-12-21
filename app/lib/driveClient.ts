@@ -16,10 +16,14 @@ export function getDriveClient() {
   return google.drive({ version: 'v3', auth })
 }
 
-// Writes as me, with the refresh token from my Google login.
-export function getUserDriveClient(refreshToken: string) {
+export function getUserOAuthClient(refreshToken: string) {
   const { clientId, clientSecret } = config.auth.oauth2Providers.google
   const auth = new google.auth.OAuth2(clientId, clientSecret)
   auth.setCredentials({ refresh_token: refreshToken })
-  return google.drive({ version: 'v3', auth })
+  return auth
+}
+
+// Writes as the Drive bucket owner, with the refresh token saved for them.
+export function getUserDriveClient(refreshToken: string) {
+  return google.drive({ version: 'v3', auth: getUserOAuthClient(refreshToken) })
 }

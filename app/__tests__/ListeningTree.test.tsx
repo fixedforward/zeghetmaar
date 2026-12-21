@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ListeningTree } from '../components/ListeningTree'
 
 const tree = {
@@ -30,5 +30,24 @@ describe('ListeningTree', () => {
     render(<ListeningTree folder={tree} />)
 
     expect(screen.getAllByText('geen ondertitels')).toHaveLength(1)
+  })
+
+  it('shows + Ondertitels only for a file without subtitles, and only when it can be used', () => {
+    const { rerender } = render(<ListeningTree folder={tree} />)
+    expect(screen.queryByText('+ Ondertitels')).toBeNull()
+
+    rerender(<ListeningTree folder={tree} onAddSubtitles={vi.fn()} />)
+    expect(screen.getAllByText('+ Ondertitels')).toHaveLength(1)
+    expect(screen.getByLabelText('Ondertitels voor Les 14 audio.mp3')).toBeInTheDocument()
+  })
+
+  it('sends the picked .srt with the id of that file', () => {
+    const onAddSubtitles = vi.fn()
+    render(<ListeningTree folder={tree} onAddSubtitles={onAddSubtitles} />)
+    const srt = new File(['srt'], 'les.srt')
+
+    fireEvent.change(screen.getByLabelText('Ondertitels voor Les 14 audio.mp3'), { target: { files: [srt] } })
+
+    expect(onAddSubtitles).toHaveBeenCalledWith('a1', srt)
   })
 })

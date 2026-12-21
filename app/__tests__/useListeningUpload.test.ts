@@ -140,6 +140,17 @@ describe('useListeningUpload', () => {
     expect(onDone).toHaveBeenCalledOnce()
   })
 
+  it('still reloads the tree when the video is in Drive but the .srt fails, so a retry does not upload the video twice', async () => {
+    vi.mocked(fetch).mockImplementation((url: string | URL | Request) =>
+      Promise.resolve(url === '/api/luisteren/upload' ? ok({ uploadUrl: UPLOAD_URL, folderId: 'f-s1' }) : fail('Geen geldig .srt-bestand.')))
+
+    const { result, onDone, done } = startUpload('Series', true)
+    await act(async () => { (await nextXhrAsync()).respond(200, { id: 'vid1' }); await done() })
+
+    expect(onDone).toHaveBeenCalledOnce()
+    expect(result.current.error).toBe('De video staat in Drive, maar de ondertitels niet: Geen geldig .srt-bestand.')
+  })
+
   it('does not post subtitles when none were picked', async () => {
     const { onDone, done } = startUpload('Series')
     await act(async () => { (await nextXhrAsync()).respond(200, { id: 'vid1' }); await done() })
