@@ -15,6 +15,7 @@ import type {
   PracticeLogStore,
   SettingsStore,
   UsefulLinkUpdate,
+  UsersStore,
 } from './types'
 
 const COLLECTIONS = {
@@ -287,6 +288,22 @@ function createSettingsStore(getDbAsync: GetDbAsync): SettingsStore {
   return { getBedrockAsync, setBedrockAsync, clearBedrockAsync, getGoogleRefreshTokenAsync, setGoogleRefreshTokenAsync }
 }
 
+function createUsersStore(): UsersStore {
+  const notImplementedAsync = async (): Promise<never> => {
+    throw new Error('Not implemented')
+  }
+  return {
+    getByEmailAsync: notImplementedAsync,
+    getByIdAsync: notImplementedAsync,
+    listAsync: notImplementedAsync,
+    addAsync: notImplementedAsync,
+    setDisabledAsync: notImplementedAsync,
+    setDriveFoldersAsync: notImplementedAsync,
+    setPreferencesAsync: notImplementedAsync,
+    ensureAdminAsync: notImplementedAsync,
+  }
+}
+
 export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
   const now = () => new Date().toISOString()
   const newTitleTextItem = (title: string, text: string) => {
@@ -325,6 +342,7 @@ export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
     ),
     hardToHear: createHardToHearStore(getDbAsync),
     settings: createSettingsStore(getDbAsync),
+    users: createUsersStore(),
   }
 }
 

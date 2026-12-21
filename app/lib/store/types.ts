@@ -1,4 +1,7 @@
-import type { GrammarTopic, HardToHearPhrase, LanguageIsland, ListeningLink, ListeningPhrase, Note, Phrase, UsefulLink } from '../../types'
+import type { GrammarTopic, HardToHearPhrase, LanguageIsland, ListeningLink, ListeningPhrase, Note, Phrase, Tab, UsefulLink } from '../../types'
+import type { LastVideo } from '../../hooks/useLastVideo'
+import type { ThemeChoice } from '../theme'
+import type { VideoSize } from '../videoSize'
 import type { PracticeLogType } from '../practiceLog'
 
 export interface PhraseStore {
@@ -74,6 +77,46 @@ export interface SettingsStore {
   setGoogleRefreshTokenAsync(email: string, refreshToken: string): Promise<void>
 }
 
+export interface UserDriveFolders {
+  root: string
+  listening: string
+  vocabulary: string
+  bin: string
+}
+
+export interface UserPreferences {
+  theme?: ThemeChoice
+  tabOrder?: Tab[]
+  hiddenTabs?: Tab[]
+  videoSize?: VideoSize
+  islandPracticeSize?: number
+  picturePracticeSize?: number
+  lastVideo?: LastVideo
+}
+
+export interface AppUser {
+  id: string
+  email: string
+  isAdmin: boolean
+  disabled?: true
+  driveFolders?: UserDriveFolders
+  preferences?: UserPreferences
+  createdAt: string
+}
+
+export class UserEmailTakenError extends Error {}
+
+export interface UsersStore {
+  getByEmailAsync(email: string): Promise<AppUser | null>
+  getByIdAsync(id: string): Promise<AppUser | null>
+  listAsync(): Promise<AppUser[]>
+  addAsync(email: string): Promise<AppUser>
+  setDisabledAsync(id: string, disabled: boolean): Promise<AppUser | null>
+  setDriveFoldersAsync(id: string, folders: UserDriveFolders): Promise<AppUser | null>
+  setPreferencesAsync(id: string, preferences: UserPreferences): Promise<UserPreferences | null>
+  ensureAdminAsync(email: string): Promise<AppUser>
+}
+
 export interface AppStore {
   phrases: PhraseStore
   practiceLog: PracticeLogStore
@@ -89,4 +132,5 @@ export interface AppStore {
   grammarTopics: ListStore<GrammarTopic, NoteUpdate, [title: string, text: string]>
   hardToHear: HardToHearStore
   settings: SettingsStore
+  users: UsersStore
 }

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { getEmptyTestDbAsync, startMemoryMongoAsync, stopMemoryMongoAsync } from './helpers/memoryMongo'
 import { createMongoStore, ensureMongoIndexesAsync } from '../lib/store/mongoStore'
-import type { AppStore } from '../lib/store/types'
+import { UserEmailTakenError, type AppStore } from '../lib/store/types'
 import type { Phrase } from '../types'
 
 // Each entry gives a fresh, empty store. Every store must pass every test below.
@@ -432,6 +432,114 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
       expect(await store.settings.getGoogleRefreshTokenAsync('ME@example.com')).toBe('second')
       expect(await store.settings.getGoogleRefreshTokenAsync('other@example.com')).toBeNull()
       expect(await store.settings.getBedrockAsync()).toEqual({ apiKey: 'key', region: 'eu-west-1' })
+    })
+  })
+
+  describe('users', () => {
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+    it('getByEmailAsync ignores case and returns null for an unknown email', async () => {
+      const added = await store.users.addAsync('Ann@Example.com')
+
+      const found = await store.users.getByEmailAsync('ann@example.COM')
+
+      expect(found).toEqual(added)
+      expect(found?.email).toBe('ann@example.com')
+      expect(await store.users.getByEmailAsync('nobody@example.com')).toBeNull()
+    })
+
+    it('addAsync makes a non-admin, enabled user with an id and the current time', async () => {
+      const user = await store.users.addAsync('ann@example.com')
+
+      expect(user.id).toMatch(UUID)
+      expect(user).toEqual({ id: user.id, email: 'ann@example.com', isAdmin: false, createdAt: NOW })
+      expect(user).not.toHaveProperty('disabled')
+    })
+
+    it('addAsync refuses an email that is taken, whatever its case', async () => {
+      await store.users.addAsync('ann@example.com')
+
+      await expect(store.users.addAsync('ANN@example.com')).rejects.toBeInstanceOf(UserEmailTakenError)
+      expect(await store.users.listAsync()).toHaveLength(1)
+    })
+
+    it('getByIdAsync finds a user and returns null for an unknown id', async () => {
+      const user = await store.users.addAsync('ann@example.com')
+
+      expect(await store.users.getByIdAsync(user.id)).toEqual(user)
+      expect(await store.users.getByIdAsync('unknown')).toBeNull()
+    })
+
+    it('listAsync is sorted by email', async () => {
+      await store.users.addAsync('carl@example.com')
+      await store.users.addAsync('ann@example.com')
+      await store.users.addAsync('bea@example.com')
+
+      expect((await store.users.listAsync()).map(u => u.email)).toEqual([
+        'ann@example.com',
+        'bea@example.com',
+        'carl@example.com',
+      ])
+    })
+
+    it('setDisabledAsync disables and enables one user and leaves the others alone', async () => {
+      const ann = await store.users.addAsync('ann@example.com')
+      const bea = await store.users.addAsync('bea@example.com')
+
+      const disabled = await store.users.setDisabledAsync(ann.id, true)
+      expect(disabled).toEqual({ ...ann, disabled: true })
+      expect(await store.users.getByIdAsync(bea.id)).toEqual(bea)
+
+      const enabled = await store.users.setDisabledAsync(ann.id, false)
+      expect(enabled).toEqual(ann)
+      expect(enabled).not.toHaveProperty('disabled')
+      expect(await store.users.getByIdAsync(ann.id)).not.toHaveProperty('disabled')
+    })
+
+    it('setDisabledAsync returns null for an unknown id', async () => {
+      expect(await store.users.setDisabledAsync('unknown', true)).toBeNull()
+    })
+
+    it('setDriveFoldersAsync sets only the drive folders', async () => {
+      const ann = await store.users.addAsync('ann@example.com')
+      const folders = { root: 'r', listening: 'l', vocabulary: 'v', bin: 'b' }
+
+      const updated = await store.users.setDriveFoldersAsync(ann.id, folders)
+
+      expect(updated).toEqual({ ...ann, driveFolders: folders })
+      expect(await store.users.getByIdAsync(ann.id)).toEqual({ ...ann, driveFolders: folders })
+      expect(await store.users.setDriveFoldersAsync('unknown', folders)).toBeNull()
+    })
+
+    it('setPreferencesAsync merges per key and removes a key set to undefined', async () => {
+      const ann = await store.users.addAsync('ann@example.com')
+
+      expect(await store.users.setPreferencesAsync(ann.id, { theme: 'donker' })).toEqual({ theme: 'donker' })
+      expect(await store.users.setPreferencesAsync(ann.id, { videoSize: 'groot' })).toEqual({ theme: 'donker', videoSize: 'groot' })
+      expect(await store.users.setPreferencesAsync(ann.id, { theme: undefined })).toEqual({ videoSize: 'groot' })
+      expect((await store.users.getByIdAsync(ann.id))?.preferences).toEqual({ videoSize: 'groot' })
+    })
+
+    it('setPreferencesAsync returns null for an unknown id', async () => {
+      expect(await store.users.setPreferencesAsync('unknown', { theme: 'licht' })).toBeNull()
+    })
+
+    it('ensureAdminAsync creates a missing admin', async () => {
+      const admin = await store.users.ensureAdminAsync('Boss@Example.com')
+
+      expect(admin).toEqual({ id: admin.id, email: 'boss@example.com', isAdmin: true, createdAt: NOW })
+      expect(admin.id).toMatch(UUID)
+    })
+
+    it('ensureAdminAsync makes an existing user admin and changes nothing when run twice', async () => {
+      const ann = await store.users.addAsync('ann@example.com')
+
+      const first = await store.users.ensureAdminAsync('ann@example.com')
+      const second = await store.users.ensureAdminAsync('ann@example.com')
+
+      expect(first).toEqual({ ...ann, isAdmin: true })
+      expect(second).toEqual(first)
+      expect(await store.users.listAsync()).toEqual([first])
     })
   })
 
