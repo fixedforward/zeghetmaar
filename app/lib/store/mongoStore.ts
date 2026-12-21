@@ -3,19 +3,23 @@ import type { AnyBulkWriteOperation, Collection, Db, Document } from 'mongodb'
 import { assertValidIsoDate, type PracticeLogType } from '../practiceLog'
 import { hasTag, listeningVideoKey, normalizeTags, withoutTag } from '../storedData'
 import type { GrammarTopic, HardToHearPhrase, LanguageIsland, ListeningLink, Note, Phrase, UsefulLink } from '../../types'
-import type {
-  AppStore,
-  BedrockSettings,
-  HardToHearStore,
-  LanguageIslandUpdate,
-  ListeningLinkUpdate,
-  ListStore,
-  NoteUpdate,
-  PhraseStore,
-  PracticeLogStore,
-  SettingsStore,
-  UsefulLinkUpdate,
-  UsersStore,
+import {
+  UserEmailTakenError,
+  type AppStore,
+  type AppUser,
+  type BedrockSettings,
+  type HardToHearStore,
+  type LanguageIslandUpdate,
+  type ListeningLinkUpdate,
+  type ListStore,
+  type NoteUpdate,
+  type PhraseStore,
+  type PracticeLogStore,
+  type SettingsStore,
+  type UsefulLinkUpdate,
+  type UserDriveFolders,
+  type UserPreferences,
+  type UsersStore,
 } from './types'
 
 const COLLECTIONS = {
@@ -29,6 +33,7 @@ const COLLECTIONS = {
   hardToHearPhrases: 'hardToHearPhrases',
   counters: 'counters',
   settings: 'settings',
+  users: 'users',
 } as const
 
 type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS]
@@ -288,19 +293,74 @@ function createSettingsStore(getDbAsync: GetDbAsync): SettingsStore {
   return { getBedrockAsync, setBedrockAsync, clearBedrockAsync, getGoogleRefreshTokenAsync, setGoogleRefreshTokenAsync }
 }
 
-function createUsersStore(): UsersStore {
-  const notImplementedAsync = async (): Promise<never> => {
-    throw new Error('Not implemented')
+interface UserDoc extends Document {
+  _id: string
+  email: string
+  isAdmin: boolean
+  createdAt: string
+  disabled?: true
+  driveFolders?: UserDriveFolders
+  preferences?: UserPreferences
+}
+
+function toUser(doc: UserDoc): AppUser {
+  const { _id, ...rest } = doc
+  return { id: _id, ...rest }
+}
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase()
+
+function createUsersStore(getDbAsync: GetDbAsync, now: () => string): UsersStore {
+  const usersAsync = async () => (await getDbAsync()).collection<UserDoc>(COLLECTIONS.users)
+
+  async function findByEmailAsync(email: string): Promise<AppUser | null> {
+    const doc = await (await usersAsync()).findOne({ email: normalizeEmail(email) })
+    return doc ? toUser(doc) : null
   }
+
+  async function updateAsync(id: string, fields: Fields): Promise<AppUser | null> {
+    const users = await usersAsync()
+    const update = toUpdate(fields)
+    const doc = hasUpdate(update)
+      ? await users.findOneAndUpdate({ _id: id }, update, { returnDocument: 'after' })
+      : await users.findOne({ _id: id })
+    return doc ? toUser(doc) : null
+  }
+
+  async function insertAsync(email: string, isAdmin: boolean): Promise<AppUser> {
+    const doc: UserDoc = { _id: randomUUID(), email: normalizeEmail(email), isAdmin, createdAt: now() }
+    try {
+      await (await usersAsync()).insertOne(doc)
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) throw new UserEmailTakenError(`Email already in use: ${doc.email}`)
+      throw error
+    }
+    return toUser(doc)
+  }
+
   return {
-    getByEmailAsync: notImplementedAsync,
-    getByIdAsync: notImplementedAsync,
-    listAsync: notImplementedAsync,
-    addAsync: notImplementedAsync,
-    setDisabledAsync: notImplementedAsync,
-    setDriveFoldersAsync: notImplementedAsync,
-    setPreferencesAsync: notImplementedAsync,
-    ensureAdminAsync: notImplementedAsync,
+    getByEmailAsync: findByEmailAsync,
+    async getByIdAsync(id) {
+      const doc = await (await usersAsync()).findOne({ _id: id })
+      return doc ? toUser(doc) : null
+    },
+    async listAsync() {
+      const docs = await (await usersAsync()).find().sort({ email: 1 }).toArray()
+      return docs.map(toUser)
+    },
+    addAsync: email => insertAsync(email, false),
+    setDisabledAsync: (id, disabled) => updateAsync(id, { disabled: disabled ? true : undefined }),
+    setDriveFoldersAsync: (id, folders) => updateAsync(id, { driveFolders: folders }),
+    async setPreferencesAsync(id, preferences) {
+      const fields = Object.fromEntries(Object.entries(preferences).map(([key, value]) => [`preferences.${key}`, value]))
+      const user = await updateAsync(id, fields)
+      return user ? user.preferences ?? {} : null
+    },
+    async ensureAdminAsync(email) {
+      const existing = await findByEmailAsync(email)
+      if (!existing) return insertAsync(email, true)
+      return (await updateAsync(existing.id, { isAdmin: true }))!
+    },
   }
 }
 
@@ -342,7 +402,7 @@ export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
     ),
     hardToHear: createHardToHearStore(getDbAsync),
     settings: createSettingsStore(getDbAsync),
-    users: createUsersStore(),
+    users: createUsersStore(getDbAsync, now),
   }
 }
 
@@ -350,4 +410,5 @@ export async function ensureMongoIndexesAsync(db: Db): Promise<void> {
   await db.collection(COLLECTIONS.phrases).createIndex({ normalizedWord: 1 }, { unique: true })
   await db.collection(COLLECTIONS.practiceDays).createIndex({ type: 1, date: 1 }, { unique: true })
   await db.collection(COLLECTIONS.hardToHearPhrases).createIndex({ videoKey: 1, seconds: 1 })
+  await db.collection(COLLECTIONS.users).createIndex({ email: 1 }, { unique: true })
 }
