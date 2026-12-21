@@ -66,7 +66,7 @@ export function LuisterenTab({ isLoggedIn, listeningTree, tracker }: Props) {
         {listeningTree.error && <p className="text-sm text-red-500">{listeningTree.error}</p>}
         {!showUpload && upload.error && <p role="alert" className="text-sm text-red-600">{upload.error}</p>}
         {listeningTree.tree && (listeningTree.tree.folders.length > 0 || listeningTree.tree.files.length > 0
-          ? <ListeningTree folder={listeningTree.tree} onAddSubtitles={upload.uploadSubtitlesAsync} />
+          ? <ListeningTree folder={listeningTree.tree} onAddSubtitles={upload.uploadSubtitlesAsync} onDelete={upload.deleteVideoAsync} />
           : <p className="text-sm text-gray-400">Geen .mp3- of .mp4-bestanden gevonden.</p>)}
       </section>
     </div>

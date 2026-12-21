@@ -2,7 +2,7 @@ import type { Readable } from 'stream'
 import { getDriveClient } from './driveClient'
 import type { HardToHearStore } from './store/types'
 import { listeningVideoKey } from './storedData'
-import { FOLDER_MIME, listDriveFolderFilesAsync, readDriveTextFileAsync, type DriveFile } from './driveFolder'
+import { FOLDER_MIME, listDriveFolderFilesAsync, moveFilesAsync, readDriveTextFileAsync, type DriveFile } from './driveFolder'
 import { baseName } from './fileName'
 import { parseSrt } from './srt'
 import type { HardToHearPhrase, HardToHearVideo, ListeningLesson, ListeningTreeFolder } from '../types'
@@ -31,6 +31,18 @@ function findSubtitleFile(files: NamedDriveFile[], mediaName: string): NamedDriv
 
 function namedFiles(files: DriveFile[]): NamedDriveFile[] {
   return files.filter((f): f is NamedDriveFile => !!f.id && !!f.name)
+}
+
+// False when the id isn't an .mp3/.mp4 file with a folder, so nothing is moved.
+export async function moveVideoToBinAsync(binFolderId: string, videoId: string): Promise<boolean> {
+  const meta = await getDriveClient().files.get({ fileId: videoId, fields: 'name, mimeType, parents', supportsAllDrives: true })
+  const { name, parents } = meta.data
+  const folderId = parents?.[0]
+  if (!name || !folderId || !isPlayableFileName(name) || !isMediaMimeType(meta.data.mimeType)) return false
+
+  const subtitles = findSubtitleFile(namedFiles(await listDriveFolderFilesAsync(folderId)), name)
+  await moveFilesAsync([videoId, ...(subtitles ? [subtitles.id] : [])], folderId, binFolderId)
+  return true
 }
 
 async function buildTreeAsync(folderId: string, name: string, depth: number): Promise<ListeningTreeFolder> {

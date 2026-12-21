@@ -47,6 +47,13 @@ export async function listDriveFolderFilesAsync(folderId: string): Promise<Drive
   return res.data.files ?? []
 }
 
+export async function moveFilesAsync(fileIds: string[], fromFolderId: string, toFolderId: string): Promise<void> {
+  const drive = getDriveClient()
+  for (const fileId of fileIds) {
+    await drive.files.update({ fileId, addParents: toFolderId, removeParents: fromFolderId, fields: 'id', supportsAllDrives: true })
+  }
+}
+
 const GOOGLE_NATIVE_MIME_PREFIX = 'application/vnd.google-apps.'
 
 // A Google Doc is exported as plain text; any other file is downloaded as it is.

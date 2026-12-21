@@ -2,7 +2,7 @@ import { Readable } from 'stream'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
 import { isDriveId, isInsideFolderAsync } from '@/app/lib/driveFolder'
-import { getDriveMediaAsync, isMediaMimeType } from '@/app/lib/driveListeningStore'
+import { getDriveMediaAsync, isMediaMimeType, moveVideoToBinAsync } from '@/app/lib/driveListeningStore'
 import { requireUserFoldersAsync } from '@/app/lib/userFolders'
 
 const FORWARDED_HEADERS = ['content-type', 'content-length', 'content-range']
@@ -41,6 +41,24 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
-export async function DELETE(_req: NextRequest, _context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
-  throw new Error('Not implemented')
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+
+  const { id } = await params
+  if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
+
+  const userFolders = await requireUserFoldersAsync(current.user)
+  if ('response' in userFolders) return userFolders.response
+  const { folders } = userFolders
+
+  try {
+    if (!(await isInsideFolderAsync(id, folders.listening)) || !(await moveVideoToBinAsync(folders.bin, id))) {
+      return NextResponse.json({ error: 'Bestand niet gevonden.' }, { status: 404 })
+    }
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    console.error('[/api/luisteren/media/[id]] Failed to delete file:', err)
+    return NextResponse.json({ error: 'Kon het bestand niet verwijderen.' }, { status: 500 })
+  }
 }

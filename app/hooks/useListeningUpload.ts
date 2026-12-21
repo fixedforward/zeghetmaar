@@ -109,9 +109,12 @@ export function useListeningUpload(folders: ListeningFolderPath[], onDone: () =>
     onDone()
   })
 
-  const deleteVideoAsync = async (_videoId: string): Promise<void> => {
-    throw new Error('Not implemented')
-  }
+  const deleteVideoAsync = (videoId: string) => runAsync(async () => {
+    const res = await fetch(`/api/luisteren/media/${encodeURIComponent(videoId)}`, { method: 'DELETE' })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || 'Kon het bestand niet verwijderen.')
+    onDone()
+  })
 
   return { progress, uploading, error, uploadAsync, uploadSubtitlesAsync, deleteVideoAsync }
 }

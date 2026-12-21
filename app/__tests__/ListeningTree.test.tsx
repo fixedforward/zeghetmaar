@@ -50,4 +50,33 @@ describe('ListeningTree', () => {
 
     expect(onAddSubtitles).toHaveBeenCalledWith('a1', srt)
   })
+
+  it('shows no ✕ Verwijderen without onDelete', () => {
+    render(<ListeningTree folder={tree} />)
+
+    expect(screen.queryByText('✕ Verwijderen')).toBeNull()
+  })
+
+  it('deletes the file with its id after confirming', () => {
+    const onDelete = vi.fn()
+    render(<ListeningTree folder={tree} onDelete={onDelete} />)
+
+    fireEvent.click(screen.getAllByText('✕ Verwijderen')[1])
+    expect(onDelete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Verwijderen' }))
+
+    expect(onDelete).toHaveBeenCalledOnce()
+    expect(onDelete).toHaveBeenCalledWith('a1')
+  })
+
+  it('does not delete when cancelled', () => {
+    const onDelete = vi.fn()
+    render(<ListeningTree folder={tree} onDelete={onDelete} />)
+
+    fireEvent.click(screen.getAllByText('✕ Verwijderen')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }))
+
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
 })

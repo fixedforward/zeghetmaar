@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { ListeningTreeFolder } from '../types'
+import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 
 export function listeningPlayerUrl(folderId: string, fileId: string): string {
   return `/luisteren-test?folder=${encodeURIComponent(folderId)}&file=${encodeURIComponent(fileId)}`
@@ -7,9 +9,30 @@ export function listeningPlayerUrl(folderId: string, fileId: string): string {
 type Props = {
   folder: ListeningTreeFolder
   onAddSubtitles?: (videoId: string, file: File) => void
+  onDelete?: (videoId: string) => void
 }
 
-export function ListeningTree({ folder, onAddSubtitles }: Props) {
+function DeleteVideoButton({ name, onConfirm }: { name: string; onConfirm: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <>
+      <button type="button" onClick={() => setConfirming(true)} className="text-xs text-red-600 hover:underline">
+        ✕ Verwijderen
+      </button>
+      <ConfirmDeleteModal
+        open={confirming}
+        title="Video verwijderen"
+        message={`Weet je zeker dat je "${name}" wilt verwijderen? Het bestand en de ondertitels gaan naar de Afvalbak in Drive.`}
+        deleting={false}
+        onConfirm={() => { setConfirming(false); onConfirm() }}
+        onCancel={() => setConfirming(false)}
+      />
+    </>
+  )
+}
+
+export function ListeningTree({ folder, onAddSubtitles, onDelete }: Props) {
   return (
     <ul className="space-y-1">
       {folder.folders.map(sub => (
@@ -17,7 +40,7 @@ export function ListeningTree({ folder, onAddSubtitles }: Props) {
           <details>
             <summary className="cursor-pointer text-sm text-gray-700">{sub.name}</summary>
             <div className="pl-5 mt-1">
-              <ListeningTree folder={sub} onAddSubtitles={onAddSubtitles} />
+              <ListeningTree folder={sub} onAddSubtitles={onAddSubtitles} onDelete={onDelete} />
             </div>
           </details>
         </li>
@@ -44,6 +67,7 @@ export function ListeningTree({ folder, onAddSubtitles }: Props) {
               />
             </label>
           )}
+          {onDelete && <DeleteVideoButton name={file.name} onConfirm={() => onDelete(file.id)} />}
         </li>
       ))}
     </ul>

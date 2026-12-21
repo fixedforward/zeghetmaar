@@ -1,6 +1,6 @@
 import { Readable } from 'stream'
 import { getDriveClient, getUserDriveClient } from './driveClient'
-import { FOLDER_MIME, listDriveFolderFilesAsync, readDriveTextFileAsync, type DriveFile } from './driveFolder'
+import { FOLDER_MIME, listDriveFolderFilesAsync, moveFilesAsync, readDriveTextFileAsync, type DriveFile } from './driveFolder'
 import { baseName } from './fileName'
 import { pictureExtension, type PictureMimeType } from './pictureUpload'
 import type { VocabularyPicture, VocabularyTopic } from '../types'
@@ -71,11 +71,7 @@ export async function movePictureToBinAsync(rootFolderId: string, binFolderId: s
   if (!found) return false
 
   const { folder, picture } = found
-  const drive = getDriveClient()
-  const ids = [picture.id, ...(picture.textFileId ? [picture.textFileId] : [])]
-  for (const fileId of ids) {
-    await drive.files.update({ fileId, addParents: binFolderId, removeParents: folder.id, fields: 'id', supportsAllDrives: true })
-  }
+  await moveFilesAsync([picture.id, ...(picture.textFileId ? [picture.textFileId] : [])], folder.id, binFolderId)
   return true
 }
 
