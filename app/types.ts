@@ -1,17 +1,4 @@
-export type Tab = 'vandaag' | 'herschrijver' | 'vertaler' | 'fraselijst' | 'links' | 'quiz' | 'luisteren' | 'taaleilanden' | 'notities' | 'afbeeldingen' | 'grammatica'
-
-export interface QuizFile {
-  id: string
-  name: string
-}
-
-export interface QuizPair {
-  dutch: string
-  english: string
-  // Set only for pairs built from Fraselijst (not a Drive quiz file) — lets
-  // the quiz adjust that phrase's beheersing directly.
-  phraseId?: string
-}
+export type Tab = 'vandaag' | 'herschrijver' | 'vertaler' | 'fraselijst' | 'links' | 'luisteren' | 'taaleilanden' | 'notities' | 'afbeeldingen' | 'grammatica'
 
 export interface Meaning {
   translation: string
@@ -80,9 +67,10 @@ export interface Note {
   text: string
   createdAt: string
   updatedAt: string
-  // Left out of the Grammatica tab; the note itself stays in Notities.
-  hiddenInGrammar?: boolean
 }
+
+// A Grammatica topic: a title and an explanation, like a note but kept apart from Notities.
+export type GrammarTopic = Note
 
 export interface UsefulLink {
   id: string

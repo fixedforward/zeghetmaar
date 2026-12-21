@@ -1,6 +1,5 @@
-import type { HardToHearPhrase, LanguageIsland, ListeningLink, ListeningPhrase, Note, Phrase, UsefulLink } from '../../types'
+import type { GrammarTopic, HardToHearPhrase, LanguageIsland, ListeningLink, ListeningPhrase, Note, Phrase, UsefulLink } from '../../types'
 import type { PracticeLogType } from '../practiceLog'
-import type { MarkedFileKind } from '../storedData'
 
 export interface PhraseStore {
   // Newest updatedAt first.
@@ -19,11 +18,6 @@ export interface PracticeLogStore {
   getDatesAsync(type: PracticeLogType): Promise<string[]>
   markDateAsync(type: PracticeLogType, date: string): Promise<string[]>
   unmarkDateAsync(type: PracticeLogType, date: string): Promise<string[]>
-}
-
-export interface MarkedFileStore {
-  getIdsAsync(kind: MarkedFileKind): Promise<string[]>
-  setMarkedAsync(kind: MarkedFileKind, fileId: string, marked: boolean): Promise<string[]>
 }
 
 // Every method returns the whole list after the change, in the list's own order.
@@ -50,10 +44,10 @@ export interface UsefulLinkUpdate {
   url?: string
 }
 
+// Also used for Grammatica topics.
 export interface NoteUpdate {
   title?: string
   text?: string
-  hiddenInGrammar?: boolean
 }
 
 // Lines are kept per video name (see listeningVideoKey), sorted by start time.
@@ -83,7 +77,6 @@ export interface SettingsStore {
 export interface AppStore {
   phrases: PhraseStore
   practiceLog: PracticeLogStore
-  markedFiles: MarkedFileStore
   // Newest first.
   listeningLinks: ListStore<ListeningLink, ListeningLinkUpdate, [title: string, url: string]>
   // Newest first.
@@ -92,6 +85,8 @@ export interface AppStore {
   usefulLinks: ListStore<UsefulLink, UsefulLinkUpdate, [title: string, url: string]>
   // Newest first.
   notes: ListStore<Note, NoteUpdate, [title: string, text: string]>
+  // Newest first; separate from the notes.
+  grammarTopics: ListStore<GrammarTopic, NoteUpdate, [title: string, text: string]>
   hardToHear: HardToHearStore
   settings: SettingsStore
 }

@@ -3,15 +3,19 @@ import { render, screen, fireEvent, within, waitFor } from '@testing-library/rea
 import { GrammaticaTab } from '../components/GrammaticaTab'
 import * as apiClient from '../lib/apiClient'
 import * as chatgpt from '../lib/chatgpt'
-import type { Note } from '../types'
+import type { GrammarTopic } from '../types'
 
-const notes: Note[] = [
+const topics: GrammarTopic[] = [
   { id: 'n1', title: 'Hypothetische situaties, wensen en spijt', text: 'I wish I had known -> Ik wou dat ik het had geweten', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' },
   { id: 'n2', title: '', text: 'Om te + infinitief\nIk ga naar huis om te slapen', createdAt: '2026-01-02T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' },
 ]
 
-function renderTab(isLoggedIn = true, shownNotes: Note[] = notes) {
-  const props = { notes: shownNotes, loading: false, saving: false, error: null, loadNotes: vi.fn(), setHiddenInGrammarAsync: vi.fn().mockResolvedValue(true) }
+function renderTab(isLoggedIn = true) {
+  const props = {
+    topics, loading: false, saving: false, error: null, loadTopics: vi.fn(),
+    addTopicAsync: vi.fn().mockResolvedValue(true), setTitleAsync: vi.fn().mockResolvedValue(true),
+    setTextAsync: vi.fn().mockResolvedValue(true), deleteTopicAsync: vi.fn().mockResolvedValue(true),
+  }
   render(<GrammaticaTab {...props} isLoggedIn={isLoggedIn} />)
   return props
 }
@@ -28,14 +32,14 @@ describe('GrammaticaTab', () => {
   it('asks to log in when logged out', () => {
     const props = renderTab(false)
 
-    expect(screen.getByText('Log in om met je notities te oefenen.')).toBeTruthy()
-    expect(props.loadNotes).not.toHaveBeenCalled()
+    expect(screen.getByText('Log in om grammatica te oefenen.')).toBeTruthy()
+    expect(props.loadTopics).not.toHaveBeenCalled()
   })
 
-  it('lists every note as a topic, by title or first line', () => {
+  it('lists every topic, by title or first line', () => {
     const props = renderTab()
 
-    expect(props.loadNotes).toHaveBeenCalled()
+    expect(props.loadTopics).toHaveBeenCalled()
     expect(screen.getByText('Om te + infinitief')).toBeTruthy()
     expect(screen.getByText('Hypothetische situaties, wensen en spijt')).toBeTruthy()
   })
@@ -52,7 +56,7 @@ describe('GrammaticaTab', () => {
     expect(modal.getByText('gratis')).toBeTruthy()
   })
 
-  it('the free way opens ChatGPT with the topic and my notes', async () => {
+  it('the free way opens ChatGPT with the topic and its explanation', async () => {
     const open = vi.spyOn(chatgpt, 'openChatGptWithPromptAsync').mockResolvedValue('url')
     renderTab()
 
@@ -75,7 +79,7 @@ describe('GrammaticaTab', () => {
     expect(screen.getByText('Vertaal naar het Nederlands')).toBeTruthy()
   })
 
-  it('splits a note whose title lists several parts into one row per part, plus the whole', async () => {
+  it('splits a topic whose title lists several parts into one row per part, plus the whole', async () => {
     const open = vi.spyOn(chatgpt, 'openChatGptWithPromptAsync').mockResolvedValue('url')
     renderTab()
 
@@ -100,16 +104,44 @@ describe('GrammaticaTab', () => {
     expect(chat.mock.calls[0][1]).toContain('Oefen alleen dit deel van het onderwerp: Spijt.')
   })
 
-  it('Verbergen hides a note in Grammatica, and hidden ones can be shown again', () => {
-    const withHidden = [...notes, { id: 'n3', title: 'Onregelmatig', text: 'zijn - was - geweest', createdAt: '', updatedAt: '', hiddenInGrammar: true }]
-    const props = renderTab(true, withHidden)
+  it('adds a topic with its explanation and closes the form', async () => {
+    const props = renderTab()
 
-    expect(screen.getByText('Onregelmatig').closest('details')).toBeTruthy()
-    fireEvent.click(within(screen.getByText('Om te + infinitief').closest('li')!).getByText('Verbergen'))
-    expect(props.setHiddenInGrammarAsync).toHaveBeenCalledWith('n2', true)
+    fireEvent.click(screen.getByText('+ Onderwerp toevoegen'))
+    const form = within(screen.getByRole('region', { name: 'Onderwerp toevoegen' }))
+    fireEvent.change(form.getByLabelText('Onderwerp'), { target: { value: ' De en het ' } })
+    fireEvent.change(form.getByLabelText('Uitleg'), { target: { value: 'het huis, de tafel' } })
+    fireEvent.click(form.getByText('Opslaan'))
 
-    fireEvent.click(screen.getByText('Verborgen onderwerpen (1)'))
-    fireEvent.click(screen.getByText('Weer tonen'))
-    expect(props.setHiddenInGrammarAsync).toHaveBeenCalledWith('n3', false)
+    await waitFor(() => expect(props.addTopicAsync).toHaveBeenCalledWith('De en het', 'het huis, de tafel'))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Onderwerp toevoegen' })).toBeNull())
+  })
+
+  it('does not save a topic without a title or an explanation', () => {
+    const props = renderTab()
+
+    fireEvent.click(screen.getByText('+ Onderwerp toevoegen'))
+    const form = within(screen.getByRole('region', { name: 'Onderwerp toevoegen' }))
+    fireEvent.change(form.getByLabelText('Onderwerp'), { target: { value: 'De en het' } })
+
+    expect((form.getByText('Opslaan') as HTMLButtonElement).disabled).toBe(true)
+    expect(props.addTopicAsync).not.toHaveBeenCalled()
+  })
+
+  it('edits and deletes a topic, but only on the whole-topic row', async () => {
+    const props = renderTab()
+
+    expect(within(screen.getByText('Wensen').closest('li')!).queryByText('Bewerken')).toBeNull()
+    fireEvent.click(within(screen.getByText('Om te + infinitief').closest('li')!).getByText('Bewerken'))
+    const row = within(screen.getByText('Om te + infinitief').closest('li')!)
+
+    fireEvent.click(row.getAllByText('Bewerken')[1])
+    fireEvent.change(row.getByLabelText('Uitleg'), { target: { value: 'Om te + infinitief: doel' } })
+    fireEvent.click(row.getByText('Opslaan'))
+    await waitFor(() => expect(props.setTextAsync).toHaveBeenCalledWith('n2', 'Om te + infinitief: doel'))
+
+    fireEvent.click(row.getByText('✕ Verwijderen'))
+    fireEvent.click(row.getByText('Ja'))
+    expect(props.deleteTopicAsync).toHaveBeenCalledWith('n2')
   })
 })

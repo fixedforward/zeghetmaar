@@ -7,11 +7,11 @@ import { DEFAULT_MODEL } from './config/models'
 import { useWords } from './hooks/useWords'
 import { useAiChat } from './hooks/useAiChat'
 import { usePhrasePractice } from './hooks/usePhrasePractice'
-import { useQuiz } from './hooks/useQuiz'
 import { useListeningTree } from './hooks/useListeningTree'
 import { useLanguageIslands } from './hooks/useLanguageIslands'
 import { useUsefulLinks } from './hooks/useUsefulLinks'
 import { useNotes } from './hooks/useNotes'
+import { useGrammarTopics } from './hooks/useGrammarTopics'
 import { usePracticeTracker } from './hooks/usePracticeTracker'
 import { useSettingsModal } from './hooks/useSettingsModal'
 import { useTabSettings } from './hooks/useTabSettings'
@@ -28,7 +28,6 @@ import { VertalerTab } from './components/VertalerTab'
 import { HandigeLinksTab } from './components/HandigeLinksTab'
 import { NotitiesTab } from './components/NotitiesTab'
 import { GrammaticaTab } from './components/GrammaticaTab'
-import { QuizTab } from './components/QuizTab'
 import { LuisterenTab } from './components/LuisterenTab'
 import { TaaleilandenTab } from './components/TaaleilandenTab'
 import { AfbeeldingenTab } from './components/AfbeeldingenTab'
@@ -49,7 +48,6 @@ export default function HomeClient() {
   const [activeModel, setActiveModel] = useState(DEFAULT_MODEL)
   const [authError, setAuthError] = useState<string | null>(null)
   const { data: session } = useSession()
-  const quizTracker = usePracticeTracker('quiz', !!session)
   const taaleilandenTracker = usePracticeTracker('taaleilanden', !!session)
   const afbeeldingenTracker = usePracticeTracker('afbeeldingen', !!session)
   const luisterenTracker = usePracticeTracker('luisteren', !!session)
@@ -61,11 +59,11 @@ export default function HomeClient() {
   const words = useWords(activeModel)
   const chat = useAiChat(activeModel)
   const practice = usePhrasePractice(activeModel, words.words)
-  const quiz = useQuiz(quizTracker.markPracticedToday)
   const listeningTree = useListeningTree()
   const languageIslands = useLanguageIslands()
   const usefulLinks = useUsefulLinks()
   const notes = useNotes()
+  const grammarTopics = useGrammarTopics()
   const vocabularyPictures = useVocabularyPictures()
   const settingsModal = useSettingsModal()
   const tabSettings = useTabSettings()
@@ -74,14 +72,12 @@ export default function HomeClient() {
   const selectTab = (tab: Tab) => {
     setActiveTab(tab)
     window.scrollTo(0, 0)
-    if (tab === 'quiz') quiz.loadFiles()
     if (tab === 'fraselijst' || tab === 'vandaag') words.loadWords()
   }
 
   useEffect(() => {
     setMounted(true)
     words.loadWords()
-    quiz.loadFiles()
 
     const params = new URLSearchParams(window.location.search)
     const error = params.get('error')
@@ -99,28 +95,23 @@ export default function HomeClient() {
 
   useEffect(() => {
     if (session) {
-      quizTracker.loadPracticeLog()
       taaleilandenTracker.loadPracticeLog()
       afbeeldingenTracker.loadPracticeLog()
       luisterenTracker.loadPracticeLog()
       chatGptTrackers.schrijven.loadPracticeLog()
       chatGptTrackers.actiebeschrijving.loadPracticeLog()
-      quiz.loadPreparedFileIds()
     }
   }, [
     session,
-    quizTracker.loadPracticeLog,
     taaleilandenTracker.loadPracticeLog, afbeeldingenTracker.loadPracticeLog, luisterenTracker.loadPracticeLog,
     chatGptTrackers.schrijven.loadPracticeLog,
     chatGptTrackers.actiebeschrijving.loadPracticeLog,
-    quiz.loadPreparedFileIds,
   ])
 
   if (!mounted) return null
 
   const today = todayLocalIso()
   const practicedDates = {
-    quiz: quizTracker.practicedDates,
     taaleilanden: taaleilandenTracker.practicedDates,
     afbeeldingen: afbeeldingenTracker.practicedDates,
     luisteren: luisterenTracker.practicedDates,
@@ -179,19 +170,7 @@ export default function HomeClient() {
           {activeTab === 'vertaler' && <ErrorBoundary><VertalerTab {...chat} /></ErrorBoundary>}
           {activeTab === 'links' && <ErrorBoundary><HandigeLinksTab {...usefulLinks} isLoggedIn={!!session} /></ErrorBoundary>}
           {activeTab === 'notities' && <ErrorBoundary><NotitiesTab {...notes} isLoggedIn={!!session} /></ErrorBoundary>}
-          {activeTab === 'grammatica' && <ErrorBoundary><GrammaticaTab {...notes} isLoggedIn={!!session} /></ErrorBoundary>}
-          {activeTab === 'quiz' && (
-            <ErrorBoundary>
-              <QuizTab
-                {...quiz}
-                {...words}
-                isLoggedIn={!!session}
-                practicedDates={quizTracker.practicedDates}
-                onCheckIn={quizTracker.markPracticedToday}
-                onCancelCheckIn={quizTracker.cancelPracticedToday}
-              />
-            </ErrorBoundary>
-          )}
+          {activeTab === 'grammatica' && <ErrorBoundary><GrammaticaTab {...grammarTopics} isLoggedIn={!!session} /></ErrorBoundary>}
           {activeTab === 'luisteren' && (
             <ErrorBoundary>
               <LuisterenTab

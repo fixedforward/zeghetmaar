@@ -8,7 +8,7 @@ import { visibleTabGroups } from '../hooks/useTabSettings'
 const baseProps = (): ComponentProps<typeof SideNav> => ({
   activeTab: 'vandaag',
   groups: TAB_GROUPS,
-  doneToday: new Set(['quiz']),
+  doneToday: new Set(['taaleilanden']),
   onSelect: vi.fn(),
   onOpenSettings: vi.fn(),
 })
@@ -29,9 +29,9 @@ describe('SideNav', () => {
   })
 
   it('marks the open tab and the goals done today', () => {
-    render(<SideNav {...baseProps()} activeTab="quiz" />)
-    expect(screen.getByRole('button', { name: /Quiz/ }).getAttribute('aria-current')).toBe('page')
-    expect(within(screen.getByRole('button', { name: /Quiz/ })).getByTitle('Vandaag gedaan')).toBeTruthy()
+    render(<SideNav {...baseProps()} activeTab="taaleilanden" />)
+    expect(screen.getByRole('button', { name: /Taaleilanden/ }).getAttribute('aria-current')).toBe('page')
+    expect(within(screen.getByRole('button', { name: /Taaleilanden/ })).getByTitle('Vandaag gedaan')).toBeTruthy()
   })
 })
 
@@ -41,8 +41,8 @@ describe('BottomNav', () => {
     render(<BottomNav {...props} />)
     fireEvent.click(screen.getByRole('button', { name: 'Oefenen' }))
     const sheet = screen.getByRole('dialog', { name: 'Oefenen' })
-    fireEvent.click(within(sheet).getByRole('button', { name: /Quiz/ }))
-    expect(props.onSelect).toHaveBeenCalledWith('quiz')
+    fireEvent.click(within(sheet).getByRole('button', { name: /Taaleilanden/ }))
+    expect(props.onSelect).toHaveBeenCalledWith('taaleilanden')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -57,7 +57,7 @@ describe('BottomNav', () => {
   })
 
   it('leaves hidden tabs out of the bar and the sheets', () => {
-    render(<BottomNav {...baseProps()} groups={visibleTabGroups(TAB_GROUPS, new Set(['luisteren', 'quiz', 'taaleilanden', 'afbeeldingen', 'grammatica']))} />)
+    render(<BottomNav {...baseProps()} groups={visibleTabGroups(TAB_GROUPS, new Set(['luisteren', 'taaleilanden', 'afbeeldingen', 'grammatica']))} />)
 
     expect(screen.queryByRole('button', { name: 'Luisteren' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Oefenen' })).toBeNull()

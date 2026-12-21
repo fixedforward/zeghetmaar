@@ -1,4 +1,4 @@
-export const PRACTICE_LOG_TYPES = ['quiz', 'taaleilanden', 'luisteren', 'schrijven', 'voorzetsels', 'actiebeschrijving', 'afbeeldingen'] as const
+export const PRACTICE_LOG_TYPES = ['taaleilanden', 'luisteren', 'schrijven', 'voorzetsels', 'actiebeschrijving', 'afbeeldingen'] as const
 export type PracticeLogType = (typeof PRACTICE_LOG_TYPES)[number]
 
 export function isPracticeLogType(value: string): value is PracticeLogType {

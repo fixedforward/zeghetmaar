@@ -167,59 +167,43 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
     })
 
     it('markDateAsync adds the date and returns every date of that type, sorted', async () => {
-      await store.practiceLog.markDateAsync('quiz', '2026-09-19')
-      await store.practiceLog.markDateAsync('quiz', '2025-12-31')
+      await store.practiceLog.markDateAsync('luisteren', '2026-09-19')
+      await store.practiceLog.markDateAsync('luisteren', '2025-12-31')
 
-      expect(await store.practiceLog.markDateAsync('quiz', '2026-01-01')).toEqual(['2025-12-31', '2026-01-01', '2026-09-19'])
+      expect(await store.practiceLog.markDateAsync('luisteren', '2026-01-01')).toEqual(['2025-12-31', '2026-01-01', '2026-09-19'])
     })
 
     it('marking the same date twice keeps it once', async () => {
-      await store.practiceLog.markDateAsync('quiz', '2026-09-19')
+      await store.practiceLog.markDateAsync('luisteren', '2026-09-19')
 
-      expect(await store.practiceLog.markDateAsync('quiz', '2026-09-19')).toEqual(['2026-09-19'])
+      expect(await store.practiceLog.markDateAsync('luisteren', '2026-09-19')).toEqual(['2026-09-19'])
     })
 
     it('keeps each practice type separate', async () => {
       await store.practiceLog.markDateAsync('taaleilanden', '2026-01-01')
-      await store.practiceLog.markDateAsync('quiz', '2026-09-19')
+      await store.practiceLog.markDateAsync('luisteren', '2026-09-19')
 
       expect(await store.practiceLog.getDatesAsync('taaleilanden')).toEqual(['2026-01-01'])
-      expect(await store.practiceLog.getDatesAsync('quiz')).toEqual(['2026-09-19'])
+      expect(await store.practiceLog.getDatesAsync('luisteren')).toEqual(['2026-09-19'])
     })
 
     it('unmarkDateAsync removes only that date', async () => {
-      await store.practiceLog.markDateAsync('quiz', '2026-01-01')
-      await store.practiceLog.markDateAsync('quiz', '2026-09-19')
+      await store.practiceLog.markDateAsync('luisteren', '2026-01-01')
+      await store.practiceLog.markDateAsync('luisteren', '2026-09-19')
 
-      expect(await store.practiceLog.unmarkDateAsync('quiz', '2026-09-19')).toEqual(['2026-01-01'])
+      expect(await store.practiceLog.unmarkDateAsync('luisteren', '2026-09-19')).toEqual(['2026-01-01'])
     })
 
     it('unmarkDateAsync on a date that is not marked changes nothing', async () => {
-      await store.practiceLog.markDateAsync('quiz', '2026-01-01')
+      await store.practiceLog.markDateAsync('luisteren', '2026-01-01')
 
-      expect(await store.practiceLog.unmarkDateAsync('quiz', '2026-09-19')).toEqual(['2026-01-01'])
+      expect(await store.practiceLog.unmarkDateAsync('luisteren', '2026-09-19')).toEqual(['2026-01-01'])
     })
 
     it('rejects a malformed date', async () => {
-      await expect(store.practiceLog.markDateAsync('quiz', '19-09-2026')).rejects.toThrow('date must be in YYYY-MM-DD format.')
-      await expect(store.practiceLog.unmarkDateAsync('quiz', '19-09-2026')).rejects.toThrow('date must be in YYYY-MM-DD format.')
+      await expect(store.practiceLog.markDateAsync('luisteren', '19-09-2026')).rejects.toThrow('date must be in YYYY-MM-DD format.')
+      await expect(store.practiceLog.unmarkDateAsync('luisteren', '19-09-2026')).rejects.toThrow('date must be in YYYY-MM-DD format.')
     })
-  })
-
-  describe('marked files', () => {
-    it('setMarkedAsync adds and removes a file id', async () => {
-      expect(await store.markedFiles.setMarkedAsync('quiz', 'fileA', true)).toEqual(['fileA'])
-      expect(await store.markedFiles.setMarkedAsync('quiz', 'fileB', true)).toEqual(['fileA', 'fileB'])
-      expect(await store.markedFiles.setMarkedAsync('quiz', 'fileA', false)).toEqual(['fileB'])
-      expect(await store.markedFiles.getIdsAsync('quiz')).toEqual(['fileB'])
-    })
-
-    it('marking a file twice keeps it once', async () => {
-      await store.markedFiles.setMarkedAsync('quiz', 'fileA', true)
-
-      expect(await store.markedFiles.setMarkedAsync('quiz', 'fileA', true)).toEqual(['fileA'])
-    })
-
   })
 
   describe('listening links', () => {
@@ -356,6 +340,24 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
     })
   })
 
+  describe('grammar topics', () => {
+    it('keeps topics apart from the notes, newest first', async () => {
+      await store.grammarTopics.addAsync('De en het', 'het huis')
+      const topics = await store.grammarTopics.addAsync('Om te', 'om te slapen')
+
+      expect(topics.map(t => t.title)).toEqual(['Om te', 'De en het'])
+      expect(await store.notes.getAllAsync()).toEqual([])
+    })
+
+    it('updateAsync sets updatedAt and deleteAsync removes the topic', async () => {
+      const [topic] = await store.grammarTopics.addAsync('De en het', 'het huis')
+      vi.setSystemTime(new Date('2026-12-17T08:00:00.000Z'))
+
+      expect(await store.grammarTopics.updateAsync(topic.id, { title: 'Het en de' })).toEqual([{ ...topic, title: 'Het en de', updatedAt: '2026-12-17T08:00:00.000Z' }])
+      expect(await store.grammarTopics.deleteAsync(topic.id)).toEqual([])
+    })
+  })
+
   describe('hard-to-hear lines', () => {
     it("addAsync keeps a video's lines sorted by start time", async () => {
       await store.hardToHear.addAsync('Het Journaal', 'Later in de video.', 30)
@@ -435,8 +437,7 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
 
   it('a change in one list leaves the other lists alone', async () => {
     const fiets = await store.phrases.insertAsync(newPhrase('fiets'))
-    await store.practiceLog.markDateAsync('quiz', '2026-09-19')
-    await store.markedFiles.setMarkedAsync('quiz', 'fileA', true)
+    await store.practiceLog.markDateAsync('luisteren', '2026-09-19')
     const links = await store.listeningLinks.addAsync('Journaal', 'https://youtu.be/a')
     const islands = await store.languageIslands.addAsync('How are you?')
     const usefulLinks = await store.usefulLinks.addAsync('NT2 schrijven', 'https://docs.google.com/a')
@@ -447,8 +448,7 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
     await store.notes.deleteAsync(note.id)
 
     expect(await store.phrases.getAllAsync()).toEqual([auto, fiets])
-    expect(await store.practiceLog.getDatesAsync('quiz')).toEqual(['2026-09-19'])
-    expect(await store.markedFiles.getIdsAsync('quiz')).toEqual(['fileA'])
+    expect(await store.practiceLog.getDatesAsync('luisteren')).toEqual(['2026-09-19'])
     expect(await store.listeningLinks.getAllAsync()).toEqual(links)
     expect(await store.languageIslands.getAllAsync()).toEqual(islands)
     expect(await store.usefulLinks.getAllAsync()).toEqual(usefulLinks)

@@ -1,8 +1,8 @@
 import { randomUUID } from 'crypto'
 import type { AnyBulkWriteOperation, Collection, Db, Document } from 'mongodb'
 import { assertValidIsoDate, type PracticeLogType } from '../practiceLog'
-import { hasTag, listeningVideoKey, normalizeTags, withoutTag, type MarkedFileKind } from '../storedData'
-import type { HardToHearPhrase, LanguageIsland, ListeningLink, Note, Phrase, UsefulLink } from '../../types'
+import { hasTag, listeningVideoKey, normalizeTags, withoutTag } from '../storedData'
+import type { GrammarTopic, HardToHearPhrase, LanguageIsland, ListeningLink, Note, Phrase, UsefulLink } from '../../types'
 import type {
   AppStore,
   BedrockSettings,
@@ -10,7 +10,6 @@ import type {
   LanguageIslandUpdate,
   ListeningLinkUpdate,
   ListStore,
-  MarkedFileStore,
   NoteUpdate,
   PhraseStore,
   PracticeLogStore,
@@ -21,11 +20,11 @@ import type {
 const COLLECTIONS = {
   phrases: 'phrases',
   practiceDays: 'practiceDays',
-  markedFiles: 'markedFiles',
   listeningLinks: 'listeningLinks',
   languageIslands: 'languageIslands',
   usefulLinks: 'usefulLinks',
   notes: 'notes',
+  grammarTopics: 'grammarTopics',
   hardToHearPhrases: 'hardToHearPhrases',
   counters: 'counters',
   settings: 'settings',
@@ -176,28 +175,6 @@ function createPracticeLogStore(getDbAsync: GetDbAsync): PracticeLogStore {
   return { getDatesAsync, markDateAsync, unmarkDateAsync }
 }
 
-function createMarkedFileStore(getDbAsync: GetDbAsync): MarkedFileStore {
-  async function getIdsAsync(kind: MarkedFileKind): Promise<string[]> {
-    const db = await getDbAsync()
-    const docs = await db.collection(COLLECTIONS.markedFiles).find({ kind }).sort(OLDEST_FIRST).toArray()
-    return docs.map(doc => doc.fileId as string)
-  }
-
-  async function setMarkedAsync(kind: MarkedFileKind, fileId: string, marked: boolean): Promise<string[]> {
-    const db = await getDbAsync()
-    const markedFiles = db.collection(COLLECTIONS.markedFiles)
-    if (marked) {
-      const seq = await nextSeqAsync(db, COLLECTIONS.markedFiles)
-      await markedFiles.updateOne({ kind, fileId }, { $setOnInsert: { kind, fileId, seq } }, { upsert: true })
-    } else {
-      await markedFiles.deleteOne({ kind, fileId })
-    }
-    return getIdsAsync(kind)
-  }
-
-  return { getIdsAsync, setMarkedAsync }
-}
-
 function createListStore<TItem, TUpdate extends object, TAddArgs extends unknown[]>(
   getDbAsync: GetDbAsync,
   name: CollectionName,
@@ -312,11 +289,15 @@ function createSettingsStore(getDbAsync: GetDbAsync): SettingsStore {
 
 export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
   const now = () => new Date().toISOString()
+  const newTitleTextItem = (title: string, text: string) => {
+    const createdAt = now()
+    return { id: randomUUID(), title, text, createdAt, updatedAt: createdAt }
+  }
+  const withUpdatedAt = (update: NoteUpdate): Fields => ({ ...update, updatedAt: now() })
 
   return {
     phrases: createPhraseStore(getDbAsync),
     practiceLog: createPracticeLogStore(getDbAsync),
-    markedFiles: createMarkedFileStore(getDbAsync),
     listeningLinks: createListStore<ListeningLink, ListeningLinkUpdate, [title: string, url: string]>(
       getDbAsync,
       COLLECTIONS.listeningLinks,
@@ -337,15 +318,10 @@ export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
       (title, url) => ({ id: randomUUID(), title, url, createdAt: now() }),
     ),
     notes: createListStore<Note, NoteUpdate, [title: string, text: string]>(
-      getDbAsync,
-      COLLECTIONS.notes,
-      NEWEST_FIRST,
-      (title, text) => {
-        const createdAt = now()
-        return { id: randomUUID(), title, text, createdAt, updatedAt: createdAt }
-      },
-      // Hiding a note in Grammatica doesn't change it, so only a new title or text sets updatedAt.
-      update => ('title' in update || 'text' in update ? { ...update, updatedAt: now() } : { ...update }),
+      getDbAsync, COLLECTIONS.notes, NEWEST_FIRST, newTitleTextItem, withUpdatedAt,
+    ),
+    grammarTopics: createListStore<GrammarTopic, NoteUpdate, [title: string, text: string]>(
+      getDbAsync, COLLECTIONS.grammarTopics, NEWEST_FIRST, newTitleTextItem, withUpdatedAt,
     ),
     hardToHear: createHardToHearStore(getDbAsync),
     settings: createSettingsStore(getDbAsync),
@@ -354,7 +330,6 @@ export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
 
 export async function ensureMongoIndexesAsync(db: Db): Promise<void> {
   await db.collection(COLLECTIONS.phrases).createIndex({ normalizedWord: 1 }, { unique: true })
-  await db.collection(COLLECTIONS.markedFiles).createIndex({ kind: 1, fileId: 1 }, { unique: true })
   await db.collection(COLLECTIONS.practiceDays).createIndex({ type: 1, date: 1 }, { unique: true })
   await db.collection(COLLECTIONS.hardToHearPhrases).createIndex({ videoKey: 1, seconds: 1 })
 }

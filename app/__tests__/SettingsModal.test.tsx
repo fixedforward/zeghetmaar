@@ -27,10 +27,10 @@ describe('SettingsModal', () => {
   it('moves a menu tab up or down inside its group', () => {
     const tabSettings = renderModal()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Taaleilanden omhoog' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Afbeeldingen omhoog' }))
     fireEvent.click(screen.getByRole('button', { name: 'Herschrijver omlaag' }))
 
-    expect(tabSettings.moveUp).toHaveBeenCalledWith('taaleilanden')
+    expect(tabSettings.moveUp).toHaveBeenCalledWith('afbeeldingen')
     expect(tabSettings.moveDown).toHaveBeenCalledWith('herschrijver')
   })
 
@@ -38,16 +38,16 @@ describe('SettingsModal', () => {
     const tabSettings = renderModal()
 
     expect((screen.getByRole('checkbox', { name: 'Engels → Nederlands tonen' }) as HTMLInputElement).checked).toBe(false)
-    expect((screen.getByRole('checkbox', { name: 'Quiz tonen' }) as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByRole('checkbox', { name: 'Taaleilanden tonen' }) as HTMLInputElement).checked).toBe(true)
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Quiz tonen' }))
-    expect(tabSettings.toggleHidden).toHaveBeenCalledWith('quiz')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Taaleilanden tonen' }))
+    expect(tabSettings.toggleHidden).toHaveBeenCalledWith('taaleilanden')
   })
 
   it('cannot move the first tab of a group up or the last one down', () => {
     renderModal()
 
-    expect((screen.getByRole('button', { name: 'Quiz omhoog' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Taaleilanden omhoog' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Handige links omlaag' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Luisteren omhoog' }) as HTMLButtonElement).disabled).toBe(true)
   })

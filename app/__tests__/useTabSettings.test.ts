@@ -17,21 +17,21 @@ describe('useTabSettings', () => {
   it('moves a tab up and down inside its group and remembers it', () => {
     const { result } = renderHook(() => useTabSettings())
 
-    act(() => result.current.moveUp('taaleilanden'))
-    expect(tabsOf(result, 'oefenen').slice(0, 2)).toEqual(['taaleilanden', 'quiz'])
+    act(() => result.current.moveUp('afbeeldingen'))
+    expect(tabsOf(result, 'oefenen').slice(0, 2)).toEqual(['afbeeldingen', 'taaleilanden'])
 
     act(() => result.current.moveDown('herschrijver'))
     expect(tabsOf(result, 'hulpmiddelen')).toEqual(['vertaler', 'herschrijver', 'links'])
 
     const { result: reloaded } = renderHook(() => useTabSettings())
-    expect(tabsOf(reloaded, 'oefenen').slice(0, 2)).toEqual(['taaleilanden', 'quiz'])
+    expect(tabsOf(reloaded, 'oefenen').slice(0, 2)).toEqual(['afbeeldingen', 'taaleilanden'])
     expect(tabsOf(reloaded, 'hulpmiddelen')).toEqual(['vertaler', 'herschrijver', 'links'])
   })
 
   it('does nothing at the top or bottom of a group', () => {
     const { result } = renderHook(() => useTabSettings())
 
-    act(() => result.current.moveUp('quiz'))
+    act(() => result.current.moveUp('taaleilanden'))
     act(() => result.current.moveDown('links'))
 
     expect(result.current.groups).toEqual(TAB_GROUPS)
@@ -65,14 +65,14 @@ describe('hiding tabs', () => {
   })
 
   it('keeps at least one tab in the menu', () => {
-    const allButQuiz = TAB_GROUPS.flatMap(g => g.tabs).filter(t => t !== 'quiz')
-    localStorage.setItem(HIDDEN_TABS_STORAGE_KEY, JSON.stringify(allButQuiz))
+    const allButOne = TAB_GROUPS.flatMap(g => g.tabs).filter(t => t !== 'taaleilanden')
+    localStorage.setItem(HIDDEN_TABS_STORAGE_KEY, JSON.stringify(allButOne))
     const { result } = renderHook(() => useTabSettings())
 
-    act(() => result.current.toggleHidden('quiz'))
+    act(() => result.current.toggleHidden('taaleilanden'))
 
-    expect(result.current.hidden.has('quiz')).toBe(false)
-    expect(result.current.visibleGroups).toEqual([{ ...TAB_GROUPS[0], tabs: ['quiz'] }])
+    expect(result.current.hidden.has('taaleilanden')).toBe(false)
+    expect(result.current.visibleGroups).toEqual([{ ...TAB_GROUPS[0], tabs: ['taaleilanden'] }])
   })
 })
 
@@ -86,9 +86,9 @@ describe('visibleTabGroups', () => {
 
 describe('normalizeTabOrder', () => {
   it('drops unknown and double tabs and adds missing ones at their default place', () => {
-    const order = normalizeTabOrder(['links', 'bestaatniet', 'links', 'quiz'])
+    const order = normalizeTabOrder(['links', 'bestaatniet', 'links', 'taaleilanden'])
 
-    expect(order.slice(0, 2)).toEqual(['links', 'quiz'])
+    expect(order.slice(0, 2)).toEqual(['links', 'taaleilanden'])
     expect([...order].sort()).toEqual(TAB_GROUPS.flatMap(g => g.tabs).sort())
   })
 

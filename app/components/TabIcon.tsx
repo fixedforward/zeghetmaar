@@ -6,7 +6,6 @@ export type IconName = Tab | 'oefenen' | 'logo' | 'meer' | 'instellingen' | 'cha
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
   vandaag: <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" />,
-  quiz: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.5v.4M12 17h.01" /></>,
   oefenen: <><rect x="3" y="7" width="13" height="14" rx="2" /><path d="M8 3h11a2 2 0 0 1 2 2v12" /></>,
   logo: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
   taaleilanden: <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" />,

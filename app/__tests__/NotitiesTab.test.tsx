@@ -17,7 +17,6 @@ function renderTab(isLoggedIn = true) {
     addNoteAsync: vi.fn().mockResolvedValue(true),
     setTitleAsync: vi.fn().mockResolvedValue(true),
     setTextAsync: vi.fn().mockResolvedValue(true),
-    setHiddenInGrammarAsync: vi.fn().mockResolvedValue(true),
     deleteNoteAsync: vi.fn().mockResolvedValue(true),
   }
   render(<NotitiesTab {...props} isLoggedIn={isLoggedIn} />)

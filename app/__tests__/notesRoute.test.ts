@@ -89,19 +89,4 @@ describe('/api/notes', () => {
     expect(await store.notes.getAllAsync()).toEqual([])
   })
 
-  it('PUT hides a note in Grammatica without changing updatedAt, and shows it again', async () => {
-    const note = await addNoteAsync()
-
-    const hidden = (await (await PUT(request('PUT', { id: note.id, hiddenInGrammar: true }))).json()).notes[0]
-    expect(hidden).toMatchObject({ hiddenInGrammar: true, updatedAt: note.updatedAt })
-
-    const shown = (await (await PUT(request('PUT', { id: note.id, hiddenInGrammar: false }))).json()).notes[0]
-    expect(shown).toEqual(note)
-  })
-
-  it('PUT rejects a hiddenInGrammar that is not true or false', async () => {
-    const note = await addNoteAsync()
-
-    expect((await PUT(request('PUT', { id: note.id, hiddenInGrammar: 'ja' }))).status).toBe(400)
-  })
 })

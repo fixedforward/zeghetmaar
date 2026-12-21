@@ -14,13 +14,13 @@ describe('usePracticeTracker', () => {
       json: () => Promise.resolve({ dates: ['2026-09-18', '2026-09-19'] }),
     } as Response)
 
-    const { result } = renderHook(() => usePracticeTracker('quiz', true))
+    const { result } = renderHook(() => usePracticeTracker('luisteren', true))
 
     await act(async () => {
       result.current.loadPracticeLog()
     })
 
-    expect(fetch).toHaveBeenCalledWith('/api/practice-log/quiz')
+    expect(fetch).toHaveBeenCalledWith('/api/practice-log/luisteren')
     expect(result.current.practicedDates).toEqual(new Set(['2026-09-18', '2026-09-19']))
   })
 
@@ -56,7 +56,7 @@ describe('usePracticeTracker', () => {
       json: () => Promise.resolve({ dates: [todayLocalIso()] }),
     } as Response)
 
-    const { result } = renderHook(() => usePracticeTracker('quiz', true))
+    const { result } = renderHook(() => usePracticeTracker('luisteren', true))
 
     await act(async () => { result.current.loadPracticeLog() })
     expect(fetch).toHaveBeenCalledTimes(1)
@@ -81,7 +81,7 @@ describe('usePracticeTracker', () => {
 
   it('allows re-marking today after canceling', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true } as Response)
-    const { result } = renderHook(() => usePracticeTracker('quiz', true))
+    const { result } = renderHook(() => usePracticeTracker('luisteren', true))
 
     act(() => { result.current.markPracticedToday() })
     act(() => { result.current.cancelPracticedToday() })
@@ -93,7 +93,7 @@ describe('usePracticeTracker', () => {
 
   it('does nothing when canceling a day that was never marked', () => {
     global.fetch = vi.fn()
-    const { result } = renderHook(() => usePracticeTracker('quiz', true))
+    const { result } = renderHook(() => usePracticeTracker('luisteren', true))
 
     act(() => { result.current.cancelPracticedToday() })
 
@@ -105,7 +105,7 @@ describe('usePracticeTracker', () => {
     vi.setSystemTime(new Date('2026-09-19T23:00:00'))
     global.fetch = vi.fn().mockResolvedValue({ ok: true } as Response)
 
-    const { result } = renderHook(() => usePracticeTracker('quiz', true))
+    const { result } = renderHook(() => usePracticeTracker('luisteren', true))
 
     act(() => { result.current.markPracticedToday() })
     expect(result.current.practicedDates.has('2026-09-19')).toBe(true)
@@ -119,15 +119,15 @@ describe('usePracticeTracker', () => {
     vi.useRealTimers()
   })
 
-  it('keeps taaleilanden and quiz trackers independent', () => {
+  it('keeps taaleilanden and luisteren trackers independent', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true } as Response)
     const taaleilanden = renderHook(() => usePracticeTracker('taaleilanden', true))
-    const quiz = renderHook(() => usePracticeTracker('quiz', true))
+    const luisteren = renderHook(() => usePracticeTracker('luisteren', true))
 
     act(() => { taaleilanden.result.current.markPracticedToday() })
 
     expect(taaleilanden.result.current.practicedDates.size).toBe(1)
-    expect(quiz.result.current.practicedDates.size).toBe(0)
+    expect(luisteren.result.current.practicedDates.size).toBe(0)
     expect(fetch).toHaveBeenCalledWith('/api/practice-log/taaleilanden', expect.objectContaining({ method: 'POST' }))
   })
 })
