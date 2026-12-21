@@ -117,4 +117,22 @@ describe('useIslandQuiz', () => {
     await waitFor(() => expect(result.current.question).not.toBe(''))
     expect(result.current.error).toBeNull()
   })
+
+  it('skips an island without grading it, and does not count it', async () => {
+    fakeClaude()
+    const { result } = renderHook(() => useIslandQuiz(2))
+    act(() => result.current.start(islands.slice(0, 2)))
+    await waitFor(() => expect(result.current.question).not.toBe(''))
+    const gradesBefore = chat.mock.calls.filter(c => !c[1].startsWith('Je overhoort')).length
+
+    act(() => result.current.skip())
+    await answer(result, 'goed antwoord')
+    act(() => result.current.next())
+
+    expect(result.current.finished).toBe(true)
+    expect(result.current.skipped).toBe(1)
+    expect(result.current.score).toBe(1)
+    expect(result.current.total).toBe(1)
+    expect(chat.mock.calls.filter(c => !c[1].startsWith('Je overhoort')).length).toBe(gradesBefore + 1)
+  })
 })

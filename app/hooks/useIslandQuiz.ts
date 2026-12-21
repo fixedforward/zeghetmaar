@@ -21,6 +21,7 @@ export function useIslandQuiz(size: number, onPractice?: () => void, model = DEF
   const [index, setIndex] = useState(0)
   const [finished, setFinished] = useState(false)
   const [results, setResults] = useState<boolean[]>([])
+  const [skipped, setSkipped] = useState(0)
   const [question, setQuestion] = useState('')
   const [questionLoading, setQuestionLoading] = useState(false)
   const [answer, setAnswer] = useState('')
@@ -72,6 +73,7 @@ export function useIslandQuiz(size: number, onPractice?: () => void, model = DEF
     questionsRef.current = new Map()
     setQueue(picked)
     setResults([])
+    setSkipped(0)
     setFinished(false)
     showCard(picked, 0)
   }
@@ -100,17 +102,28 @@ export function useIslandQuiz(size: number, onPractice?: () => void, model = DEF
       .finally(() => { if (cardRef.current === card) setEvaluating(false) })
   }, [current, question, answer, evaluating, evaluation, model])
 
-  const next = useCallback(() => {
-    if (!current || !evaluation) return
-    onPractice?.()
-    setResults(prev => [...prev, parseIslandVerdict(evaluation) === true])
+  const advance = useCallback(() => {
     if (index + 1 >= queue.length) {
       cardRef.current++
       setFinished(true)
       return
     }
     showCard(queue, index + 1)
-  }, [current, evaluation, queue, index, onPractice, showCard])
+  }, [queue, index, showCard])
+
+  const next = useCallback(() => {
+    if (!current || !evaluation) return
+    onPractice?.()
+    setResults(prev => [...prev, parseIslandVerdict(evaluation) === true])
+    advance()
+  }, [current, evaluation, onPractice, advance])
+
+  // Goes on without asking Claude to grade, so a skipped card costs nothing and isn't counted.
+  const skip = useCallback(() => {
+    if (!current || evaluation || evaluating) return
+    setSkipped(n => n + 1)
+    advance()
+  }, [current, evaluation, evaluating, advance])
 
   return {
     active, finished, current, cardIndex: index, queueLength: queue.length,
@@ -118,6 +131,7 @@ export function useIslandQuiz(size: number, onPractice?: () => void, model = DEF
     verdict: evaluation ? parseIslandVerdict(evaluation) : null,
     score: results.filter(Boolean).length,
     total: results.length,
-    start, stop, retryQuestion, check, next,
+    skipped,
+    start, stop, retryQuestion, check, next, skip,
   }
 }

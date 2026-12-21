@@ -185,10 +185,14 @@ export function parseIslandVerdict(evaluation: string): boolean | null {
 
 export const TOPIC_SENTENCE_COUNT = 10
 
-type Topic = { title: string; text: string }
+type Topic = { title: string; text: string; focus?: string }
 
 function topicBlock(topic: Topic): string {
-  return `Onderwerp: ${topic.title}\nMijn notities:\n${topic.text}`
+  return [
+    `Onderwerp: ${topic.title}`,
+    `Mijn notities:\n${topic.text}`,
+    topic.focus ? `Oefen alleen dit deel van het onderwerp: ${topic.focus}. Gebruik de rest van de notities alleen als achtergrond.` : null,
+  ].filter(Boolean).join('\n')
 }
 
 // Grammatica (betaald): Claude writes the English sentences to translate, each inside <zin> tags.

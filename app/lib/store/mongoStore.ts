@@ -344,7 +344,8 @@ export function createMongoStore(getDbAsync: GetDbAsync): AppStore {
         const createdAt = now()
         return { id: randomUUID(), title, text, createdAt, updatedAt: createdAt }
       },
-      update => ({ ...update, updatedAt: now() }),
+      // Hiding a note in Grammatica doesn't change it, so only a new title or text sets updatedAt.
+      update => ('title' in update || 'text' in update ? { ...update, updatedAt: now() } : { ...update }),
     ),
     hardToHear: createHardToHearStore(getDbAsync),
     settings: createSettingsStore(getDbAsync),

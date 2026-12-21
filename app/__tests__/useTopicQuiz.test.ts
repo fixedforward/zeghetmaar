@@ -70,4 +70,21 @@ describe('useTopicQuiz', () => {
     await waitFor(() => expect(result.current.error).toBe('Kon geen zinnen maken.'))
     expect(result.current.current).toBeNull()
   })
+
+  it('skips a sentence without asking Claude, and does not count it', async () => {
+    fakeClaude()
+    const { result } = renderHook(() => useTopicQuiz())
+    act(() => result.current.start(note))
+    await waitFor(() => expect(result.current.current).toBe('I wish I had gone.'))
+
+    act(() => result.current.skip())
+
+    expect(result.current.current).toBe('If only I had known.')
+    expect(result.current.skipped).toBe(1)
+    expect(chat).toHaveBeenCalledTimes(1)
+    await translate(result, 'Had ik het maar geweten.')
+    expect(result.current.finished).toBe(true)
+    expect(result.current.score).toBe(1)
+    expect(result.current.answered).toBe(1)
+  })
 })

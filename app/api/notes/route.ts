@@ -52,6 +52,10 @@ export async function PUT(req: NextRequest) {
     if (!text) return NextResponse.json(EMPTY_TEXT, { status: 400 })
     update.text = text
   }
+  if ('hiddenInGrammar' in body) {
+    if (typeof body.hiddenInGrammar !== 'boolean') return NextResponse.json({ error: 'hiddenInGrammar must be true or false.' }, { status: 400 })
+    update.hiddenInGrammar = body.hiddenInGrammar || undefined
+  }
 
   try {
     return NextResponse.json({ notes: await store.notes.updateAsync(id, update) })

@@ -167,7 +167,7 @@ describe('TaaleilandenTab', () => {
     fireEvent.click(screen.getByText('Oefenen'))
     fireEvent.click(screen.getByText('Klassiek oefenen'))
 
-    expect(screen.getByRole('button', { name: '🎤 Inspreken (M)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '🎤 Start (M)' })).toBeTruthy()
     expect(screen.getByPlaceholderText(/Spreek in of typ hier je antwoord/)).toBeTruthy()
     delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition
   })

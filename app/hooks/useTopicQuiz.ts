@@ -14,17 +14,19 @@ async function askClaudeAsync(text: string, prompt: string, model: string): Prom
   return data.response
 }
 
-const toTopic = (note: Note) => ({ title: noteHeading(note), text: note.text })
+export const toTopic = (note: Note, focus?: string) => ({ title: noteHeading(note), text: note.text, focus })
 
 // Grammatica (betaald): Claude writes English sentences about a note's grammar, I translate
 // each one and Claude grades it. Every sentence comes once, Claude's verdict counts.
 export function useTopicQuiz(model = DEFAULT_MODEL) {
   const [note, setNote] = useState<Note | null>(null)
+  const [focus, setFocus] = useState<string | undefined>(undefined)
   const [sentences, setSentences] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [index, setIndex] = useState(0)
   const [finished, setFinished] = useState(false)
   const [results, setResults] = useState<boolean[]>([])
+  const [skipped, setSkipped] = useState(0)
   const [answer, setAnswer] = useState('')
   const [evaluation, setEvaluation] = useState('')
   const [evaluating, setEvaluating] = useState(false)
@@ -35,18 +37,20 @@ export function useTopicQuiz(model = DEFAULT_MODEL) {
   const active = note !== null
   const current = active && !finished ? sentences[index] ?? null : null
 
-  const start = useCallback((picked: Note) => {
+  const start = useCallback((picked: Note, part?: string) => {
     const run = ++runRef.current
     setNote(picked)
+    setFocus(part)
     setSentences([])
     setIndex(0)
     setFinished(false)
     setResults([])
+    setSkipped(0)
     setAnswer('')
     setEvaluation('')
     setError(null)
     setLoading(true)
-    askClaudeAsync(picked.text, topicSentencesPrompt(toTopic(picked)), model)
+    askClaudeAsync(picked.text, topicSentencesPrompt(toTopic(picked, part)), model)
       .then(text => {
         if (runRef.current !== run) return
         const found = extractTopicSentences(text)
@@ -73,32 +77,44 @@ export function useTopicQuiz(model = DEFAULT_MODEL) {
     const run = runRef.current
     setEvaluating(true)
     setError(null)
-    askClaudeAsync(answer, topicTranslationEvaluatePrompt(toTopic(note), current), model)
+    askClaudeAsync(answer, topicTranslationEvaluatePrompt(toTopic(note, focus), current), model)
       .then(text => { if (runRef.current === run) setEvaluation(text.trim()) })
       .catch(err => {
         console.error('[useTopicQuiz] Failed to grade the answer —', err instanceof Error ? err.message : err)
         if (runRef.current === run) setError(EVALUATION_FAILED)
       })
       .finally(() => { if (runRef.current === run) setEvaluating(false) })
-  }, [note, current, answer, evaluating, evaluation, model])
+  }, [note, focus, current, answer, evaluating, evaluation, model])
 
-  const next = useCallback(() => {
-    if (!current || !evaluation) return
+  const advance = useCallback(() => {
     runRef.current++
-    setResults(prev => [...prev, parseIslandVerdict(evaluation) === true])
     setAnswer('')
     setEvaluation('')
     setError(null)
     if (index + 1 >= sentences.length) setFinished(true)
     else setIndex(index + 1)
-  }, [current, evaluation, index, sentences.length])
+  }, [index, sentences.length])
+
+  const next = useCallback(() => {
+    if (!current || !evaluation) return
+    setResults(prev => [...prev, parseIslandVerdict(evaluation) === true])
+    advance()
+  }, [current, evaluation, advance])
+
+  // Goes on without asking Claude to grade, so a skipped sentence costs nothing and isn't counted.
+  const skip = useCallback(() => {
+    if (!current || evaluation || evaluating) return
+    setSkipped(n => n + 1)
+    advance()
+  }, [current, evaluation, evaluating, advance])
 
   return {
-    active, finished, note, loading, current, cardIndex: index, total: sentences.length,
+    active, finished, note, focus, loading, current, cardIndex: index, total: sentences.length,
     answer, setAnswer, evaluation, evaluating, error,
     verdict: evaluation ? parseIslandVerdict(evaluation) : null,
     score: results.filter(Boolean).length,
     answered: results.length,
-    start, stop, check, next,
+    skipped,
+    start, stop, check, next, skip,
   }
 }

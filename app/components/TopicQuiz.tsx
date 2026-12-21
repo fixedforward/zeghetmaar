@@ -30,7 +30,7 @@ export function TopicQuiz({ quiz }: Props) {
 
   const focusScreen = (children: ReactNode) => (
     <FocusScreen
-      title={noteHeading(note)}
+      title={quiz.focus ?? noteHeading(note)}
       progress={{ current: quiz.finished ? quiz.total : Math.min(quiz.cardIndex + 1, quiz.total), total: quiz.total }}
       status={`${quiz.score} goed`}
       shortcuts={[{ keys: 'Enter', label: graded ? 'volgende' : 'controleren' }]}
@@ -44,8 +44,9 @@ export function TopicQuiz({ quiz }: Props) {
     return focusScreen(
       <div className="border rounded-3xl p-6 bg-white space-y-3 text-center">
         <p className="text-lg font-medium">{quiz.score} van {quiz.answered} goed</p>
+        {quiz.skipped > 0 && <p className="text-sm text-gray-500">{quiz.skipped} overgeslagen</p>}
         <div className="flex justify-center gap-2">
-          <button onClick={() => quiz.start(note)} className="px-4 py-2 text-sm rounded bg-blue-500 text-white hover:bg-blue-600">Nog een ronde</button>
+          <button onClick={() => quiz.start(note, quiz.focus)} className="px-4 py-2 text-sm rounded bg-blue-500 text-white hover:bg-blue-600">Nog een ronde</button>
           <button onClick={quiz.stop} className="px-4 py-2 text-sm rounded border hover:bg-gray-50">Terug naar de lijst</button>
         </div>
       </div>
@@ -58,7 +59,7 @@ export function TopicQuiz({ quiz }: Props) {
       {quiz.error && (
         <p role="alert" className="text-sm text-red-600 text-center">
           {quiz.error}{' '}
-          {!current && <button onClick={() => quiz.start(note)} className="underline">Opnieuw</button>}
+          {!current && <button onClick={() => quiz.start(note, quiz.focus)} className="underline">Opnieuw</button>}
         </p>
       )}
       {current && (
@@ -80,10 +81,17 @@ export function TopicQuiz({ quiz }: Props) {
               placeholder="Spreek in of typ je vertaling — Enter om te controleren"
               className={`flex-1 p-2 border rounded ${graded ? 'bg-gray-50 text-gray-600' : ''}`}
             />
-            <SpeechInputButton value={quiz.answer} onChange={quiz.setAnswer} disabled={graded || quiz.evaluating} />
+            <SpeechInputButton onChange={quiz.setAnswer} disabled={graded || quiz.evaluating} />
           </div>
           {!graded && (
-            <div className="flex justify-center">
+            <div className="flex justify-center gap-2">
+              <button
+                onClick={quiz.skip}
+                disabled={quiz.evaluating}
+                className="min-h-11 px-5 text-sm rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Overslaan
+              </button>
               <button
                 onClick={quiz.check}
                 disabled={!quiz.answer.trim() || quiz.evaluating}

@@ -22,7 +22,7 @@ export function useSpeechInput(onText: (text: string) => void, lang = 'nl-NL') {
 
     const recognition = new Recognition()
     recognition.lang = lang
-    recognition.continuous = false
+    recognition.continuous = true
     recognition.interimResults = true
     recognition.onresult = (event) => onTextRef.current(transcriptFrom(event.results))
     recognition.onerror = (event) => {

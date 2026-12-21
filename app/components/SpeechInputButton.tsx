@@ -3,7 +3,6 @@ import { useSpeechInput } from '../hooks/useSpeechInput'
 import { isModalOpen, isTypingTarget } from '../lib/keyboard'
 
 type Props = {
-  value: string
   onChange: (value: string) => void
   disabled?: boolean
 }
@@ -14,18 +13,16 @@ export function isSpeechShortcut(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'met
   return e.ctrlKey || !isTypingTarget(e.target)
 }
 
-export function SpeechInputButton({ value, onChange, disabled }: Props) {
-  const baseRef = useRef('')
-  const { supported, listening, error, start, stop } = useSpeechInput((text) => onChange(baseRef.current + text))
+// Start clears the field and listens until Stop; speaking again makes the sentence anew.
+export function SpeechInputButton({ onChange, disabled }: Props) {
+  const { supported, listening, error, start, stop } = useSpeechInput(onChange)
 
-  const toggle = () => {
-    if (listening) {
-      stop()
-      return
-    }
-    baseRef.current = value.trim() ? `${value.trimEnd()} ` : ''
+  const begin = () => {
+    if (listening) return
+    onChange('')
     start()
   }
+  const toggle = () => (listening ? stop() : begin())
   const toggleRef = useRef(toggle)
   toggleRef.current = toggle
 
@@ -45,18 +42,26 @@ export function SpeechInputButton({ value, onChange, disabled }: Props) {
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <button
-        type="button"
-        onClick={toggle}
-        disabled={!canToggle}
-        aria-pressed={listening}
-        title="Sneltoets: M (of Ctrl+M in een tekstveld)"
-        className={`px-4 py-2 rounded border disabled:opacity-50 ${
-          listening ? 'bg-red-500 text-white border-red-500 animate-pulse' : 'bg-white hover:bg-gray-50'
-        }`}
-      >
-        {listening ? '■ Stop (M)' : '🎤 Inspreken (M)'}
-      </button>
+      <div className="flex gap-2" title="Sneltoets: M (of Ctrl+M in een tekstveld)">
+        <button
+          type="button"
+          onClick={begin}
+          disabled={disabled || listening}
+          className={`px-4 py-2 rounded border disabled:opacity-50 ${
+            listening ? 'bg-red-500 text-white border-red-500 animate-pulse' : 'bg-white hover:bg-gray-50'
+          }`}
+        >
+          {listening ? '🎤 Luistert…' : '🎤 Start (M)'}
+        </button>
+        <button
+          type="button"
+          onClick={stop}
+          disabled={!listening}
+          className="px-4 py-2 rounded border bg-white hover:bg-gray-50 disabled:opacity-50"
+        >
+          ■ Stop (M)
+        </button>
+      </div>
       {error && <span role="alert" className="text-xs text-red-600">{error}</span>}
     </div>
   )

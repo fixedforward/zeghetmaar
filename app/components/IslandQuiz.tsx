@@ -42,6 +42,7 @@ export function IslandQuiz({ quiz, onRestart }: Props) {
     return focusScreen(
       <div className="border rounded-3xl p-6 bg-white space-y-3 text-center">
         <p className="text-lg font-medium">{quiz.score} van {quiz.total} goed</p>
+        {quiz.skipped > 0 && <p className="text-sm text-gray-500">{quiz.skipped} overgeslagen</p>}
         <div className="flex justify-center gap-2">
           <button onClick={onRestart} className="px-4 py-2 text-sm rounded bg-blue-500 text-white hover:bg-blue-600">Nog een ronde</button>
           <button onClick={quiz.stop} className="px-4 py-2 text-sm rounded border hover:bg-gray-50">Terug naar de lijst</button>
@@ -79,11 +80,18 @@ export function IslandQuiz({ quiz, onRestart }: Props) {
             placeholder="Spreek in of typ je antwoord — Enter om te controleren"
             className={`flex-1 p-2 border rounded ${graded ? 'bg-gray-50 text-gray-600' : ''}`}
           />
-          <SpeechInputButton value={quiz.answer} onChange={quiz.setAnswer} disabled={graded || quiz.evaluating} />
+          <SpeechInputButton onChange={quiz.setAnswer} disabled={graded || quiz.evaluating} />
         </div>
       )}
       {quiz.question && !graded && (
-        <div className="flex justify-center">
+        <div className="flex justify-center gap-2">
+          <button
+            onClick={quiz.skip}
+            disabled={quiz.evaluating}
+            className="min-h-11 px-5 text-sm rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            Overslaan
+          </button>
           <button
             onClick={quiz.check}
             disabled={!quiz.answer.trim() || quiz.evaluating}

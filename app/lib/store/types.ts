@@ -53,6 +53,7 @@ export interface UsefulLinkUpdate {
 export interface NoteUpdate {
   title?: string
   text?: string
+  hiddenInGrammar?: boolean
 }
 
 // Lines are kept per video name (see listeningVideoKey), sorted by start time.

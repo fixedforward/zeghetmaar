@@ -80,6 +80,8 @@ export interface Note {
   text: string
   createdAt: string
   updatedAt: string
+  // Left out of the Grammatica tab; the note itself stays in Notities.
+  hiddenInGrammar?: boolean
 }
 
 export interface UsefulLink {

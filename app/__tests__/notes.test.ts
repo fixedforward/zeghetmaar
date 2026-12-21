@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { filterNotes, noteHeading } from '../lib/notes'
+import { filterNotes, noteHeading, noteSubtopics } from '../lib/notes'
 
 const note = (title: string, text: string) => ({ id: title + text, title, text, createdAt: '', updatedAt: '' })
 
@@ -20,5 +20,16 @@ describe('filterNotes', () => {
 
   it('returns every note for an empty query', () => {
     expect(filterNotes(notes, '  ')).toEqual(notes)
+  })
+})
+
+describe('noteSubtopics', () => {
+  it('splits a title with a comma on the commas and "en", capitalized', () => {
+    expect(noteSubtopics(note('Hypothetische situaties, wensen en spijt', 'x'))).toEqual(['Hypothetische situaties', 'Wensen', 'Spijt'])
+  })
+
+  it('leaves a title without a comma whole', () => {
+    expect(noteSubtopics(note('De en het', 'x'))).toEqual([])
+    expect(noteSubtopics(note('', 'Om te, bijvoorbeeld\nmeer'))).toEqual(['Om te', 'Bijvoorbeeld'])
   })
 })

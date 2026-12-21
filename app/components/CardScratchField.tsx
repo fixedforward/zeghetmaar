@@ -33,7 +33,7 @@ export function CardScratchField({ revealed, onReveal, speech = false }: Props) 
   return (
     <div className="flex gap-2 items-start">
       <div className="flex-1">{field}</div>
-      <SpeechInputButton value={text} onChange={setText} disabled={revealed} />
+      <SpeechInputButton onChange={setText} disabled={revealed} />
     </div>
   )
 }

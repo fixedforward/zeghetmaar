@@ -27,11 +27,11 @@ export function HerschrijverTab({ input, response, isLoading, handleInputChange,
           >
             {isLoading ? 'Verzenden...' : 'Verzenden'}
           </button>
-          <SpeechInputButton value={input} onChange={handleInputChange} disabled={isLoading} />
+          <SpeechInputButton onChange={handleInputChange} disabled={isLoading} />
         </div>
       </div>
 
-      <div className="text-xs text-gray-500 mb-4">Druk op Enter om te verzenden, Shift+Enter voor een nieuwe regel. Of druk op 🎤 Inspreken, zeg je zin, controleer de tekst en verstuur.</div>
+      <div className="text-xs text-gray-500 mb-4">Druk op Enter om te verzenden, Shift+Enter voor een nieuwe regel. Of druk op 🎤 Start, zeg je zin, druk op ■ Stop, controleer de tekst en verstuur.</div>
 
 
       <div className="border rounded p-3 bg-white mb-4 min-h-[100px]" onMouseUp={handleTextSelection}>
