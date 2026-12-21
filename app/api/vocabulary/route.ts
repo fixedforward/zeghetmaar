@@ -4,7 +4,8 @@ import {
   addVocabularyPictureAsync, BIN_FOLDER_NAME, getVocabularyFolderId, getVocabularyTopicsAsync, VOCABULARY_FOLDER_NOT_SET,
   VocabularyNameTakenError,
 } from '@/app/lib/driveVocabularyStore'
-import { GOOGLE_LOGIN_AGAIN, isInvalidGrantError } from '@/app/lib/googleDriveAuth'
+import { DRIVE_NOT_CONNECTED } from '@/app/lib/driveBucket'
+import { isInvalidGrantError } from '@/app/lib/googleDriveAuth'
 import { isValidPictureName, readUploadedPictureAsync } from '@/app/lib/pictureUpload'
 import { store } from '@/app/lib/store'
 
@@ -54,15 +55,15 @@ export async function POST(req: NextRequest) {
   }
   if (!text) return NextResponse.json({ error: 'Schrijf de betekenis.' }, { status: 400 })
 
-  const refreshToken = await store.settings.getGoogleRefreshTokenAsync(current.user.email)
-  if (!refreshToken) return NextResponse.json({ error: GOOGLE_LOGIN_AGAIN }, { status: 403 })
+  const bucket = await store.settings.getDriveBucketAsync()
+  if (!bucket) return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
 
   try {
-    await addVocabularyPictureAsync(folderId, refreshToken, { topic, name, text, ...picture })
+    await addVocabularyPictureAsync(folderId, bucket.refreshToken, { topic, name, text, ...picture })
     return NextResponse.json({ ok: true })
   } catch (err) {
     if (err instanceof VocabularyNameTakenError) return NextResponse.json({ error: err.message }, { status: 409 })
-    if (isInvalidGrantError(err)) return NextResponse.json({ error: GOOGLE_LOGIN_AGAIN }, { status: 403 })
+    if (isInvalidGrantError(err)) return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
     console.error('[/api/vocabulary] Failed to add a picture:', err)
     return NextResponse.json({ error: 'Kon de afbeelding niet opslaan in Drive.' }, { status: 500 })
   }

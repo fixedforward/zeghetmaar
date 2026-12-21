@@ -5,6 +5,7 @@ import type { useSettingsModal } from '../hooks/useSettingsModal'
 import { THEME_CHOICES, type ThemeChoice } from '../lib/theme'
 import { useHealthCheck } from '../hooks/useHealthCheck'
 import { BedrockSettings } from './BedrockSettings'
+import { DriveSettings } from './DriveSettings'
 import { UsersSettings } from './UsersSettings'
 import { PasswordSettings } from './PasswordSettings'
 
@@ -173,6 +174,8 @@ export function SettingsModal(props: Props) {
         </div>
 
         {showAdmin && <BedrockSettings />}
+
+        {showAdmin && <DriveSettings />}
 
         {showAdmin && <UsersSettings />}
       </div>

@@ -281,9 +281,12 @@ function createHardToHearStore(scopeAsync: ScopeAsync): HardToHearStore {
 }
 
 const BEDROCK_SETTINGS_ID = 'bedrock'
+const DRIVE_BUCKET_ID = 'driveBucket'
 
 function createSettingsStore(getDbAsync: GetDbAsync): SettingsStore {
   const settingsAsync = async () => (await getDbAsync()).collection<{ _id: string } & BedrockSettings>(COLLECTIONS.settings)
+
+  const driveBucketAsync = async () => (await getDbAsync()).collection<{ _id: string } & DriveBucket>(COLLECTIONS.settings)
 
   async function getBedrockAsync(): Promise<BedrockSettings | null> {
     const doc = await (await settingsAsync()).findOne({ _id: BEDROCK_SETTINGS_ID })
@@ -298,29 +301,17 @@ function createSettingsStore(getDbAsync: GetDbAsync): SettingsStore {
     await (await settingsAsync()).deleteOne({ _id: BEDROCK_SETTINGS_ID })
   }
 
-  const googleTokensAsync = async () =>
-    (await getDbAsync()).collection<{ _id: string; refreshToken: string }>(COLLECTIONS.settings)
-  const googleTokenId = (email: string) => `googleDrive:${email.toLowerCase()}`
-
-  async function getGoogleRefreshTokenAsync(email: string): Promise<string | null> {
-    const doc = await (await googleTokensAsync()).findOne({ _id: googleTokenId(email) })
-    return doc?.refreshToken ?? null
-  }
-
-  async function setGoogleRefreshTokenAsync(email: string, refreshToken: string): Promise<void> {
-    await (await googleTokensAsync()).replaceOne({ _id: googleTokenId(email) }, { refreshToken }, { upsert: true })
-  }
-
   async function getDriveBucketAsync(): Promise<DriveBucket | null> {
-    throw new Error('Not implemented')
+    const doc = await (await driveBucketAsync()).findOne({ _id: DRIVE_BUCKET_ID })
+    return doc ? { email: doc.email, refreshToken: doc.refreshToken } : null
   }
 
-  async function setDriveBucketAsync(_bucket: DriveBucket): Promise<void> {
-    throw new Error('Not implemented')
+  async function setDriveBucketAsync({ email, refreshToken }: DriveBucket): Promise<void> {
+    await (await driveBucketAsync()).replaceOne({ _id: DRIVE_BUCKET_ID }, { email, refreshToken }, { upsert: true })
   }
 
   return {
-    getBedrockAsync, setBedrockAsync, clearBedrockAsync, getGoogleRefreshTokenAsync, setGoogleRefreshTokenAsync,
+    getBedrockAsync, setBedrockAsync, clearBedrockAsync,
     getDriveBucketAsync, setDriveBucketAsync,
   }
 }

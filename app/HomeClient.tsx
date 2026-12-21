@@ -42,6 +42,10 @@ import { LoginScreen } from './components/LoginScreen'
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   AccessDenied: 'Dit Google-account heeft geen toegang tot deze app.',
 }
+const DRIVE_MESSAGES: Record<string, string> = {
+  gekoppeld: 'Drive is gekoppeld.',
+  geweigerd: 'Drive koppelen is geannuleerd.',
+}
 const DEFAULT_AUTH_ERROR_MESSAGE = 'Inloggen is niet gelukt. Probeer het opnieuw.'
 
 export default function HomeClient() {
@@ -49,6 +53,7 @@ export default function HomeClient() {
   const [activeTab, setActiveTab] = useState<Tab>('vandaag')
   const [activeModel, setActiveModel] = useState(DEFAULT_MODEL)
   const [authError, setAuthError] = useState<string | null>(null)
+  const [driveNotice, setDriveNotice] = useState<string | null>(null)
   const { data: session, status } = useSession()
   const { isAdmin, hasPassword, reloadAsync: reloadMeAsync } = useMe(!!session)
   const taaleilandenTracker = usePracticeTracker('taaleilanden', !!session)
@@ -84,11 +89,14 @@ export default function HomeClient() {
     const params = new URLSearchParams(window.location.search)
     const error = params.get('error')
     if (error) setAuthError(AUTH_ERROR_MESSAGES[error] ?? DEFAULT_AUTH_ERROR_MESSAGE)
+    const drive = params.get('drive')
+    if (drive && DRIVE_MESSAGES[drive]) setDriveNotice(DRIVE_MESSAGES[drive])
     // e.g. /?tab=luisteren from the "← Luisteren" link on the player page.
     const tab = params.get('tab')
     if (tab && isTab(tab)) selectTab(tab)
-    if (error || tab) {
+    if (error || tab || drive) {
       params.delete('error')
+      params.delete('drive')
       params.delete('tab')
       const query = params.toString()
       window.history.replaceState({}, '', query ? `?${query}` : window.location.pathname)
@@ -142,6 +150,18 @@ export default function HomeClient() {
       <SideNav {...navProps} />
       <div className="flex-1 min-w-0">
         <main className="p-4 pb-28 md:px-8 md:py-8 max-w-3xl mx-auto">
+          {driveNotice && (
+            <div className="flex items-start justify-between gap-3 mb-4 p-3 rounded border border-blue-200 bg-blue-50 text-sm text-blue-800">
+              <span>{driveNotice}</span>
+              <button
+                onClick={() => setDriveNotice(null)}
+                className="text-blue-400 hover:text-blue-600 leading-none shrink-0"
+                title="Sluiten"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <h1 className="md:hidden text-lg font-bold mb-3">Zeg Het Maar</h1>
           {activeTab !== 'vandaag' && <h2 className="text-2xl font-bold tracking-tight mb-4">{TAB_LABELS[activeTab]}</h2>}
 

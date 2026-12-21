@@ -1,12 +1,13 @@
 import { Readable } from 'stream'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
+import { DRIVE_NOT_CONNECTED } from '@/app/lib/driveBucket'
 import { isDriveId } from '@/app/lib/driveFolder'
 import { getDriveMediaAsync } from '@/app/lib/driveListeningStore'
 import {
   getVocabularyFolderId, isImageMimeType, movePictureToBinAsync, saveVocabularyTextAsync, VOCABULARY_FOLDER_NOT_SET,
 } from '@/app/lib/driveVocabularyStore'
-import { GOOGLE_LOGIN_AGAIN, isInvalidGrantError } from '@/app/lib/googleDriveAuth'
+import { isInvalidGrantError } from '@/app/lib/googleDriveAuth'
 import { readJsonBody } from '@/app/lib/requestBody'
 import { store } from '@/app/lib/store'
 
@@ -73,15 +74,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const text = typeof body.text === 'string' ? body.text.trim() : ''
   if (!text) return NextResponse.json({ error: 'Schrijf de betekenis.' }, { status: 400 })
 
-  const refreshToken = await store.settings.getGoogleRefreshTokenAsync(current.user.email)
-  if (!refreshToken) return NextResponse.json({ error: GOOGLE_LOGIN_AGAIN }, { status: 403 })
+  const bucket = await store.settings.getDriveBucketAsync()
+  if (!bucket) return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
 
   try {
-    const textFileId = await saveVocabularyTextAsync(folderId, refreshToken, id, text)
+    const textFileId = await saveVocabularyTextAsync(folderId, bucket.refreshToken, id, text)
     if (!textFileId) return NextResponse.json({ error: 'Afbeelding niet gevonden in de afbeeldingenmap.' }, { status: 404 })
     return NextResponse.json({ text, textFileId })
   } catch (err) {
-    if (isInvalidGrantError(err)) return NextResponse.json({ error: GOOGLE_LOGIN_AGAIN }, { status: 403 })
+    if (isInvalidGrantError(err)) return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
     console.error('[/api/vocabulary/image/[id]] Failed to save the meaning:', err)
     return NextResponse.json({ error: 'Kon de uitleg niet opslaan in Drive.' }, { status: 500 })
   }
