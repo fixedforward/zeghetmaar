@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { useMemoryMongoStore } from './helpers/memoryMongo'
 import { USER_A, USER_B, addTestUserAsync, loginAs } from './helpers/testUsers'
+import { PASSWORD_TOO_SHORT, verifyPasswordAsync } from '../lib/password'
 import type { AppStore, AppUser, UserStore } from '../lib/store/types'
 
 const { authMock, store, storeForUser } = vi.hoisted(() => ({
@@ -43,6 +44,7 @@ describe('/api/users', () => {
     expect((await GET()).status).toBe(401)
     expect((await post({ email: USER_B })).status).toBe(401)
     expect((await put({ id: ann.id, disabled: true })).status).toBe(401)
+    expect((await put({ id: ann.id, password: 'a long password' })).status).toBe(401)
     expect(await store.users.getByEmailAsync(USER_B)).toBeNull()
   })
 
@@ -52,8 +54,10 @@ describe('/api/users', () => {
     expect((await GET()).status).toBe(403)
     expect((await post({ email: USER_B })).status).toBe(403)
     expect((await put({ id: ann.id, disabled: true })).status).toBe(403)
+    expect((await put({ id: ann.id, password: 'a long password' })).status).toBe(403)
     expect(await store.users.getByEmailAsync(USER_B)).toBeNull()
     expect((await store.users.getByIdAsync(ann.id))?.disabled).toBeUndefined()
+    expect(await store.users.getPasswordHashAsync(ann.id)).toBeNull()
   })
 
   it('GET lists the users', async () => {
@@ -131,5 +135,50 @@ describe('/api/users', () => {
       expect(res.status).toBe(400)
       expect(await res.json()).toEqual({ error: 'Ongeldige aanvraag.' })
     }
+  })
+
+  it('PUT sets a password and answers hasPassword without the hash', async () => {
+    const res = await put({ id: ann.id, password: 'a long password' })
+
+    expect(res.status).toBe(200)
+    const text = await res.text()
+    expect(text).not.toContain('passwordHash')
+    expect(text).not.toContain('scrypt$')
+    const { users } = JSON.parse(text)
+    expect(users.find((user: AppUser) => user.id === ann.id).hasPassword).toBe(true)
+    expect(users.find((user: AppUser) => user.id === admin.id).hasPassword).toBeUndefined()
+    const stored = await store.users.getPasswordHashAsync(ann.id)
+    expect(await verifyPasswordAsync('a long password', stored!)).toBe(true)
+  })
+
+  it('PUT lets the admin set their own password', async () => {
+    const res = await put({ id: admin.id, password: 'a long password' })
+
+    expect(res.status).toBe(200)
+    expect((await store.users.getByIdAsync(admin.id))?.hasPassword).toBe(true)
+  })
+
+  it('PUT answers 400 for a password that is too short', async () => {
+    for (const password of ['short', 'a'.repeat(9)]) {
+      const res = await put({ id: ann.id, password })
+
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: PASSWORD_TOO_SHORT })
+    }
+    expect(await store.users.getPasswordHashAsync(ann.id)).toBeNull()
+  })
+
+  it('PUT answers 404 for a password of an unknown id', async () => {
+    const res = await put({ id: 'unknown', password: 'a long password' })
+
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'Gebruiker niet gevonden.' })
+  })
+
+  it('PUT answers 400 for a body with a password but without an id', async () => {
+    const res = await put({ password: 'a long password' })
+
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'Ongeldige aanvraag.' })
   })
 })

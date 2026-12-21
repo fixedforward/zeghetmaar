@@ -41,12 +41,20 @@ describe('GET /api/me', () => {
     const res = await GET()
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ email: USER_A, isAdmin: false })
+    expect(await res.json()).toEqual({ email: USER_A, isAdmin: false, hasPassword: false })
   })
 
   it('returns that the admin is an admin', async () => {
     loginAs(authMock, 'admin@example.com')
 
-    expect(await (await GET()).json()).toEqual({ email: 'admin@example.com', isAdmin: true })
+    expect(await (await GET()).json()).toEqual({ email: 'admin@example.com', isAdmin: true, hasPassword: false })
+  })
+
+  it('returns hasPassword true once a password hash is set', async () => {
+    const ann = await store.users.getByEmailAsync(USER_A)
+    await store.users.setPasswordHashAsync(ann!.id, 'scrypt$00$00')
+    loginAs(authMock, USER_A)
+
+    expect(await (await GET()).json()).toEqual({ email: USER_A, isAdmin: false, hasPassword: true })
   })
 })

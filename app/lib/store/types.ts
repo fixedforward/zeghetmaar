@@ -99,6 +99,7 @@ export interface AppUser {
   email: string
   isAdmin: boolean
   disabled?: true
+  hasPassword?: true
   driveFolders?: UserDriveFolders
   preferences?: UserPreferences
   createdAt: string
@@ -112,6 +113,8 @@ export interface UsersStore {
   listAsync(): Promise<AppUser[]>
   addAsync(email: string): Promise<AppUser>
   setDisabledAsync(id: string, disabled: boolean): Promise<AppUser | null>
+  setPasswordHashAsync(id: string, passwordHash: string): Promise<AppUser | null>
+  getPasswordHashAsync(id: string): Promise<string | null>
   setDriveFoldersAsync(id: string, folders: UserDriveFolders): Promise<AppUser | null>
   setPreferencesAsync(id: string, preferences: UserPreferences): Promise<UserPreferences | null>
   ensureAdminAsync(email: string): Promise<AppUser>

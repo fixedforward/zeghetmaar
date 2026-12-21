@@ -512,6 +512,52 @@ describe.each(stores)('%s store', (_name, createEmptyStoresAsync) => {
       expect(await store.users.setDisabledAsync('unknown', true)).toBeNull()
     })
 
+    it('setPasswordHashAsync marks the user hasPassword and never exposes the hash', async () => {
+      const ann = await store.users.addAsync('ann@example.com')
+      const bea = await store.users.addAsync('bea@example.com')
+
+      const updated = await store.users.setPasswordHashAsync(ann.id, 'scrypt$aa$bb')
+
+      expect(updated).toEqual({ ...ann, hasPassword: true })
+      const users = [
+        updated,
+        await store.users.getByIdAsync(ann.id),
+        await store.users.getByEmailAsync('ann@example.com'),
+        (await store.users.listAsync()).find(user => user.id === ann.id),
+      ]
+      for (const user of users) {
+        expect(user).toHaveProperty('hasPassword', true)
+        expect(user).not.toHaveProperty('passwordHash')
+      }
+      expect(await store.users.getByIdAsync(bea.id)).toEqual(bea)
+      expect(await store.users.getByIdAsync(bea.id)).not.toHaveProperty('hasPassword')
+    })
+
+    it('getPasswordHashAsync returns the stored hash, and null without one', async () => {
+      const ann = await store.users.addAsync('ann@example.com')
+      const bea = await store.users.addAsync('bea@example.com')
+      await store.users.setPasswordHashAsync(ann.id, 'scrypt$aa$bb')
+
+      expect(await store.users.getPasswordHashAsync(ann.id)).toBe('scrypt$aa$bb')
+      expect(await store.users.getPasswordHashAsync(bea.id)).toBeNull()
+    })
+
+    it('setPasswordHashAsync replaces an earlier hash and keeps other fields', async () => {
+      const ann = await store.users.addAsync('ann@example.com')
+      await store.users.setDisabledAsync(ann.id, true)
+      await store.users.setPasswordHashAsync(ann.id, 'scrypt$aa$bb')
+
+      const updated = await store.users.setPasswordHashAsync(ann.id, 'scrypt$cc$dd')
+
+      expect(updated).toEqual({ ...ann, disabled: true, hasPassword: true })
+      expect(await store.users.getPasswordHashAsync(ann.id)).toBe('scrypt$cc$dd')
+    })
+
+    it('password hash methods return null for an unknown id', async () => {
+      expect(await store.users.setPasswordHashAsync('unknown', 'scrypt$aa$bb')).toBeNull()
+      expect(await store.users.getPasswordHashAsync('unknown')).toBeNull()
+    })
+
     it('setDriveFoldersAsync sets only the drive folders', async () => {
       const ann = await store.users.addAsync('ann@example.com')
       const folders = { root: 'r', listening: 'l', vocabulary: 'v', bin: 'b' }

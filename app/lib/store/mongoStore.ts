@@ -370,6 +370,12 @@ function createUsersStore(getDbAsync: GetDbAsync, now: () => string): UsersStore
     },
     addAsync: email => insertAsync(email, false),
     setDisabledAsync: (id, disabled) => updateAsync(id, { disabled: disabled ? true : undefined }),
+    setPasswordHashAsync() {
+      throw new Error('Not implemented')
+    },
+    getPasswordHashAsync() {
+      throw new Error('Not implemented')
+    },
     setDriveFoldersAsync: (id, folders) => updateAsync(id, { driveFolders: folders }),
     async setPreferencesAsync(id, preferences) {
       const fields = Object.fromEntries(Object.entries(preferences).map(([key, value]) => [`preferences.${key}`, value]))
