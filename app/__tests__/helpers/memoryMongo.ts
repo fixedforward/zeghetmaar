@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach } from 'vitest'
+import { afterAll, beforeAll, beforeEach, type Mock } from 'vitest'
 import { MongoClient, type Db } from 'mongodb'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
 import { createGlobalMongoStore, createMongoStore, ensureMongoIndexesAsync } from '../../lib/store/mongoStore'
@@ -31,12 +31,14 @@ export async function stopMemoryMongoAsync(): Promise<void> {
 }
 
 // Fills the given (mocked) store with a Mongo store on a fresh, empty in-memory database before each test.
-export function useMemoryMongoStore(store: AppStore): void {
+// A given storeForUser mock builds each user's store on that same database.
+export function useMemoryMongoStore(store: AppStore, storeForUser?: Mock): void {
   beforeAll(startMemoryMongoAsync, 120_000)
   afterAll(stopMemoryMongoAsync)
   beforeEach(async () => {
     const db = await getEmptyTestDbAsync()
     await ensureMongoIndexesAsync(db)
     Object.assign(store, createGlobalMongoStore(async () => db), createMongoStore(async () => db, TEST_USER_ID))
+    storeForUser?.mockImplementation((userId: string) => createMongoStore(async () => db, userId))
   })
 }
