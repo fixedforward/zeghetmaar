@@ -1,5 +1,7 @@
 import { useEffect, useState, type ComponentProps } from 'react'
 import type { VocabularyPicture } from '../types'
+import { openChatGptWithPromptAsync } from '../lib/chatgpt'
+import { addVocabularyPicturesPrompt } from '../lib/prompts'
 import type { useVocabularyPictures } from '../hooks/useVocabularyPictures'
 import { PICTURE_PRACTICE_SIZE_OPTIONS, usePicturePractice } from '../hooks/usePicturePractice'
 import { usePictureUpload } from '../hooks/usePictureUpload'
@@ -15,9 +17,10 @@ type Props = ReturnType<typeof useVocabularyPictures> & {
 }
 
 export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
-  const { topics, loading, error, texts, loadTopics, loadTexts, deletePictureAsync } = vocabulary
+  const { topics, loading, error, texts, folderUrl, loadTopics, loadTexts, deletePictureAsync, saveTextAsync } = vocabulary
   const practice = usePicturePractice(tracker.onCheckIn)
   const [topic, setTopic] = useState(ALL_TOPICS)
+  const [copiedPrompt, setCopiedPrompt] = useState(false)
   const [lastRound, setLastRound] = useState<VocabularyPicture[]>([])
   const [showUpload, setShowUpload] = useState(false)
   const upload = usePictureUpload(() => loadTopics(true))
@@ -44,6 +47,11 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
     return null
   }
 
+  const openChatGptToAddAsync = async () => {
+    if (!folderUrl) return
+    setCopiedPrompt((await openChatGptWithPromptAsync(addVocabularyPicturesPrompt(folderUrl))) === 'clipboard')
+  }
+
   if (practice.active) {
     return (
       <PicturePractice
@@ -51,6 +59,7 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
         texts={texts}
         onRestart={() => startWith(lastRound)}
         onDelete={deleteFromRoundAsync}
+        onSaveText={saveTextAsync}
       />
     )
   }
@@ -62,13 +71,24 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
         <p className="text-sm text-gray-500">
           Beschrijf elke afbeelding hardop in het Nederlands, daarna zie je de betekenis uit het .txt-bestand met dezelfde naam ernaast in Drive.
         </p>
-        <button
-          onClick={() => setShowUpload(!showUpload)}
-          className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600 shrink-0"
-        >
-          {showUpload ? '✕ Sluiten' : '+ Afbeelding toevoegen'}
-        </button>
+        <div className="flex flex-wrap justify-end gap-2 shrink-0">
+          <button
+            onClick={openChatGptToAddAsync}
+            disabled={!folderUrl}
+            title="Opent ChatGPT met de link naar je Drive-map en de opdracht het instructiebestand in de map te volgen"
+            className="px-3 py-1 text-sm rounded border border-purple-300 text-purple-700 hover:bg-purple-50 disabled:opacity-50"
+          >
+            Toevoegen via ChatGPT ↗
+          </button>
+          <button
+            onClick={() => setShowUpload(!showUpload)}
+            className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600"
+          >
+            {showUpload ? '✕ Sluiten' : '+ Afbeelding toevoegen'}
+          </button>
+        </div>
       </div>
+      {copiedPrompt && <p className="text-xs text-gray-500">De opdracht staat op je klembord: plak hem in ChatGPT met ⌘V.</p>}
       {showUpload && (
         <section aria-label="Afbeelding toevoegen" className="border rounded p-4 bg-gray-50">
           <PictureUploadForm upload={upload} topicNames={topics.map(t => t.name)} />

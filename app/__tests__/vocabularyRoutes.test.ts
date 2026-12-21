@@ -4,13 +4,14 @@ import { Readable } from 'stream'
 import { NextRequest } from 'next/server'
 
 const {
-  authMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, getRefreshTokenMock, bedrockConfigMock, bedrockChatMock, config,
+  authMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, getRefreshTokenMock, bedrockConfigMock, bedrockChatMock, config,
 } = vi.hoisted(() => ({
   authMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
   filesUpdateMock: vi.fn(),
   userFilesCreateMock: vi.fn(),
+  userFilesUpdateMock: vi.fn(),
   getRefreshTokenMock: vi.fn(),
   bedrockConfigMock: vi.fn(),
   bedrockChatMock: vi.fn(),
@@ -22,15 +23,16 @@ vi.mock('@/app/lib/config', () => ({ config }))
 vi.mock('@/app/lib/store', () => ({ store: { settings: { getGoogleRefreshTokenAsync: getRefreshTokenMock } } }))
 vi.mock('@/app/lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock, update: filesUpdateMock } }),
-  getUserDriveClient: () => ({ files: { create: userFilesCreateMock } }),
+  getUserDriveClient: () => ({ files: { create: userFilesCreateMock, update: userFilesUpdateMock } }),
 }))
 vi.mock('@/app/lib/bedrockSettings', () => ({ getBedrockConfigAsync: bedrockConfigMock }))
 vi.mock('@/app/lib/bedrockChat', () => ({ bedrockChatAsync: bedrockChatMock, createBedrockClient: () => ({}) }))
 
 import { GET as listTopics, POST as addPicture } from '../api/vocabulary/route'
 import { POST as describePicture } from '../api/vocabulary/describe/route'
-import { GET as getImage, DELETE as deleteImage } from '../api/vocabulary/image/[id]/route'
+import { GET as getImage, DELETE as deleteImage, PUT as putImageText } from '../api/vocabulary/image/[id]/route'
 import { GET as getText } from '../api/vocabulary/text/[id]/route'
+import { GET as getFolder } from '../api/vocabulary/folder/route'
 
 const withId = (handler: typeof getImage | typeof deleteImage, id: string) =>
   handler(new NextRequest(`http://localhost/api/vocabulary/x/${id}`), { params: Promise.resolve({ id }) })
@@ -76,6 +78,20 @@ describe('GET /api/vocabulary', () => {
     const res = await listTopics()
 
     expect(await res.json()).toEqual([{ name: 'Keuken', pictures: [{ id: 'p1', name: 'pan.jpg', topic: 'Keuken', textFileId: null }] }])
+  })
+})
+
+describe('GET /api/vocabulary/folder', () => {
+  it('returns the Drive link of the pictures folder', async () => {
+    expect(await (await getFolder()).json()).toEqual({ url: 'https://drive.google.com/drive/folders/root' })
+  })
+
+  it('requires login and a configured folder', async () => {
+    authMock.mockResolvedValueOnce(null)
+    expect((await getFolder()).status).toBe(401)
+
+    config.database = {}
+    expect((await getFolder()).status).toBe(501)
   })
 })
 
@@ -141,6 +157,61 @@ describe('DELETE /api/vocabulary/image/[id]', () => {
 
     config.database = {}
     expect((await withId(deleteImage, VALID_ID)).status).toBe(501)
+  })
+})
+
+describe('PUT /api/vocabulary/image/[id]', () => {
+  const put = (id: string, body: unknown) => putImageText(
+    new NextRequest(`http://localhost/api/vocabulary/image/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+    { params: Promise.resolve({ id }) },
+  )
+
+  beforeEach(() => {
+    filesListMock.mockImplementation(({ q }: { q: string }) => Promise.resolve({ data: { files: q.startsWith("'root'")
+      ? [{ id: 'f1', name: 'Keuken', mimeType: 'application/vnd.google-apps.folder' }]
+      : [{ id: VALID_ID, name: 'pan.jpg', mimeType: 'image/jpeg' }, { id: 'txt1', name: 'pan.txt', mimeType: 'text/plain' }] } }))
+    getRefreshTokenMock.mockResolvedValue('refresh-1')
+    userFilesUpdateMock.mockResolvedValue({ data: { id: 'txt1' } })
+  })
+
+  it('saves the trimmed meaning in the picture\'s .txt', async () => {
+    const res = await put(VALID_ID, { text: '  de koekenpan  ' })
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ text: 'de koekenpan', textFileId: 'txt1' })
+    expect(userFilesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'txt1', media: { mimeType: 'text/plain', body: 'de koekenpan' } }))
+  })
+
+  it('requires login, a good id, a configured folder and text', async () => {
+    authMock.mockResolvedValueOnce(null)
+    expect((await put(VALID_ID, { text: 'x' })).status).toBe(401)
+    expect((await put('../etc', { text: 'x' })).status).toBe(400)
+    expect((await put(VALID_ID, { text: '  ' })).status).toBe(400)
+    expect((await put(VALID_ID, { text: 3 })).status).toBe(400)
+
+    config.database = {}
+    expect((await put(VALID_ID, { text: 'x' })).status).toBe(501)
+    expect(userFilesUpdateMock).not.toHaveBeenCalled()
+  })
+
+  it('returns 404 for a file that is not a picture in the folder', async () => {
+    expect((await put('someOtherFile123', { text: 'x' })).status).toBe(404)
+    expect(userFilesUpdateMock).not.toHaveBeenCalled()
+  })
+
+  it('asks to log in again without a refresh token, or when Google refuses it', async () => {
+    getRefreshTokenMock.mockResolvedValueOnce(null)
+    expect((await put(VALID_ID, { text: 'x' })).status).toBe(403)
+
+    userFilesUpdateMock.mockRejectedValue({ response: { data: { error: 'invalid_grant' } } })
+    expect((await put(VALID_ID, { text: 'x' })).status).toBe(403)
+  })
+
+  it('returns 500 when Drive fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    userFilesUpdateMock.mockRejectedValue(new Error('boom'))
+
+    expect((await put(VALID_ID, { text: 'x' })).status).toBe(500)
   })
 })
 

@@ -6,6 +6,7 @@ import { vocabularyImageUrl, type PictureText } from '../hooks/useVocabularyPict
 import { useRevealMarkShortcuts } from '../hooks/useRevealMarkShortcuts'
 import { baseName } from '../lib/fileName'
 import { CardScratchField } from './CardScratchField'
+import { EditableText } from './EditableText'
 import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 import { FocusScreen } from './FocusScreen'
 import { MarkButtons } from './MarkButtons'
@@ -16,9 +17,11 @@ type Props = {
   onRestart: () => void
   // Returns the error message, or null when the picture was deleted.
   onDelete: (picture: VocabularyPicture) => Promise<string | null>
+  // Returns the error message, or null when the meaning was saved.
+  onSaveText: (picture: VocabularyPicture, text: string) => Promise<string | null>
 }
 
-export function PicturePractice({ practice, texts, onRestart, onDelete }: Props) {
+export function PicturePractice({ practice, texts, onRestart, onDelete, onSaveText }: Props) {
   const { current, revealed, reveal, markAndNext } = practice
   useRevealMarkShortcuts(!!current, revealed, reveal, markAndNext)
 
@@ -80,12 +83,9 @@ export function PicturePractice({ practice, texts, onRestart, onDelete }: Props)
         ? (
           <>
             {text === undefined && <p className="text-sm text-gray-400 text-center">Uitleg laden…</p>}
-            {text === null && (
-              <p className="text-sm text-gray-500 text-center">
-                Nog geen uitleg. Zet <span className="font-mono">{baseName(current.name)}.txt</span> naast de afbeelding in Drive.
-              </p>
+            {text !== undefined && (
+              <PictureTextEditor key={current.id} text={text} onSave={value => onSaveText(current, value)} />
             )}
-            {text && <p className="whitespace-pre-wrap text-lg text-gray-900">{text}</p>}
             <MarkButtons onMark={markAndNext} />
           </>
         )
@@ -97,6 +97,37 @@ export function PicturePractice({ practice, texts, onRestart, onDelete }: Props)
             </div>
           </>
         )}
+    </div>
+  )
+}
+
+function PictureTextEditor({ text, onSave }: { text: string | null; onSave: (text: string) => Promise<string | null> }) {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const saveAsync = async (value: string) => {
+    setSaving(true)
+    setError(null)
+    const message = await onSave(value)
+    setSaving(false)
+    setError(message)
+    return !message
+  }
+
+  return (
+    <div className="space-y-1">
+      <EditableText
+        text={text ?? ''}
+        saving={saving}
+        onSave={saveAsync}
+        textClassName="whitespace-pre-wrap text-lg text-gray-900"
+        multiline
+        placeholder="Nog geen uitleg."
+        label="Uitleg"
+        editLabel={text ? 'Uitleg bewerken' : '+ Uitleg schrijven'}
+      />
+      {saving && <p className="text-xs text-gray-500">Opslaan in Drive…</p>}
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
     </div>
   )
 }

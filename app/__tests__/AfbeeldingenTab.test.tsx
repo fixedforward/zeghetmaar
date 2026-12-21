@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import type { ComponentProps } from 'react'
 import { AfbeeldingenTab } from '../components/AfbeeldingenTab'
 import type { VocabularyTopic } from '../types'
+import * as chatgpt from '../lib/chatgpt'
 
 const topics: VocabularyTopic[] = [
   { name: 'Keuken', pictures: [{ id: 'p1', name: 'pan.jpg', topic: 'Keuken', textFileId: 't1' }] },
@@ -15,9 +16,11 @@ function renderTab(overrides: Partial<ComponentProps<typeof AfbeeldingenTab>> = 
     loading: false,
     error: null,
     texts: {},
+    folderUrl: 'https://drive.google.com/drive/folders/root1',
     loadTopics: vi.fn(),
     loadTexts: vi.fn(),
     deletePictureAsync: vi.fn().mockResolvedValue(null),
+    saveTextAsync: vi.fn().mockResolvedValue(null),
     isLoggedIn: true,
     tracker: { practicedDates: new Set(), onCheckIn: vi.fn(), onCancelCheckIn: vi.fn() },
     ...overrides,
@@ -140,14 +143,53 @@ describe('AfbeeldingenTab', () => {
     expect(screen.getByRole('img', { name: 'Afbeelding bij Keuken' })).toBeTruthy()
   })
 
-  it('says which .txt to add when a picture has no meaning', () => {
-    renderTab({ texts: { p2: null } })
+  it('lets me write a meaning for a picture without one, and saves it', async () => {
+    const props = renderTab({ texts: { p2: null } })
 
     fireEvent.change(screen.getByLabelText('Onderwerp'), { target: { value: 'Stad' } })
     fireEvent.click(screen.getByText('Start'))
     fireEvent.click(screen.getByText('Toon betekenis (Spatie)'))
 
-    expect(screen.getByText('tram.txt')).toBeTruthy()
+    expect(screen.getByText('Nog geen uitleg.')).toBeTruthy()
+    fireEvent.click(screen.getByText('+ Uitleg schrijven'))
+    fireEvent.change(screen.getByLabelText('Uitleg'), { target: { value: 'de tram – the tram' } })
+    fireEvent.click(screen.getByText('Opslaan'))
+
+    await waitFor(() => expect(props.saveTextAsync).toHaveBeenCalledWith(topics[1].pictures[0], 'de tram – the tram'))
+    await waitFor(() => expect(screen.queryByText('Opslaan')).toBeNull())
+  })
+
+  it('keeps the edit open and shows the error when saving the meaning fails', async () => {
+    renderTab({ texts: { p1: 'de pan' }, saveTextAsync: vi.fn().mockResolvedValue('Kon de uitleg niet opslaan in Drive.') })
+
+    fireEvent.change(screen.getByLabelText('Onderwerp'), { target: { value: 'Keuken' } })
+    fireEvent.click(screen.getByText('Start'))
+    fireEvent.click(screen.getByText('Toon betekenis (Spatie)'))
+    fireEvent.click(screen.getByText('Uitleg bewerken'))
+    fireEvent.change(screen.getByDisplayValue('de pan'), { target: { value: 'de koekenpan' } })
+    fireEvent.click(screen.getByText('Opslaan'))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Kon de uitleg niet opslaan in Drive.')
+    expect(screen.getByDisplayValue('de koekenpan')).toBeTruthy()
+  })
+
+  it('opens ChatGPT with the folder link and the order to follow the instructions file in it', async () => {
+    const open = vi.spyOn(chatgpt, 'openChatGptWithPromptAsync').mockResolvedValue('clipboard')
+    renderTab()
+
+    fireEvent.click(screen.getByText('Toevoegen via ChatGPT ↗'))
+
+    const prompt = open.mock.calls[0][0]
+    expect(prompt).toContain('https://drive.google.com/drive/folders/root1')
+    expect(prompt).toContain('lees dat bestand en volg die instructies precies')
+    expect(await screen.findByText(/staat op je klembord/)).toBeTruthy()
+    open.mockRestore()
+  })
+
+  it('disables the ChatGPT button until the folder link is loaded', () => {
+    renderTab({ folderUrl: null })
+
+    expect((screen.getByText('Toevoegen via ChatGPT ↗') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('uploads a picture with the AI draft made on request and reloads the topics', async () => {

@@ -89,6 +89,16 @@ export function listeningComprehensionPrompt(title: string, transcriptUrl: strin
   ].join('\n')
 }
 
+// The folder holds a text file with the steps for adding pictures; ChatGPT follows that instead of steps written here.
+export function addVocabularyPicturesPrompt(folderUrl: string): string {
+  return [
+    `Ik leer Nederlands en oefen woordenschat met afbeeldingen in deze Google Drive-map: ${folderUrl}`,
+    `Ik wil nieuwe afbeeldingen aan deze map toevoegen.`,
+    `In de map staat een tekstbestand met de instructies (het commando) voor het toevoegen van afbeeldingen. Open de map, lees dat bestand en volg die instructies precies.`,
+    `Kun je de map of het bestand niet openen? Zeg dat dan meteen, in plaats van te raden wat erin staat.`,
+  ].join('\n')
+}
+
 export function checkAnswerPrompt(phrase: string, situation: string, answer: string, extraWords: string[] = []): string {
   const requiredWords = [phrase, ...extraWords]
   const wordsList = requiredWords.map(w => `"${w}"`).join(', ')

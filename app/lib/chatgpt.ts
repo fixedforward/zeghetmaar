@@ -16,6 +16,10 @@ export function driveShareUrl(fileId: string): string {
   return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view?usp=sharing`
 }
 
+export function driveFolderUrl(folderId: string): string {
+  return `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`
+}
+
 export function buildChatGptListeningComprehensionUrl(title: string, subtitleFileId: string): string {
   return `https://chatgpt.com/?q=${encodeURIComponent(listeningComprehensionPrompt(title, driveShareUrl(subtitleFileId)))}`
 }

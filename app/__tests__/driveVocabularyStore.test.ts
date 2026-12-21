@@ -5,20 +5,21 @@ const filesGetMock = vi.fn()
 const filesUpdateMock = vi.fn()
 const filesCreateMock = vi.fn()
 const userFilesCreateMock = vi.fn()
+const userFilesUpdateMock = vi.fn()
 const getUserDriveClientMock = vi.fn()
 
 vi.mock('../lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock, update: filesUpdateMock, create: filesCreateMock } }),
   getUserDriveClient: (refreshToken: string) => {
     getUserDriveClientMock(refreshToken)
-    return { files: { create: userFilesCreateMock } }
+    return { files: { create: userFilesCreateMock, update: userFilesUpdateMock } }
   },
 }))
 vi.mock('../lib/store', () => ({ store: {} }))
 vi.mock('../lib/config', () => ({ config: { database: { googleVocabularyFolder: { folderId: 'root' } } } }))
 
 import {
-  addVocabularyPictureAsync, getVocabularyFolderId, getVocabularyTopicsAsync, movePictureToBinAsync, readVocabularyTextAsync,
+  addVocabularyPictureAsync, getVocabularyFolderId, getVocabularyTopicsAsync, movePictureToBinAsync, readVocabularyTextAsync, saveVocabularyTextAsync,
   toVocabularyTopic, VocabularyNameTakenError,
 } from '../lib/driveVocabularyStore'
 
@@ -182,6 +183,46 @@ describe('addVocabularyPictureAsync', () => {
     mockFolders({ root: [file('f1', 'Keuken', FOLDER)], f1: [file('t1', 'Kom.txt', 'text/plain')] })
 
     await expect(addVocabularyPictureAsync('root', 'r', picture)).rejects.toBeInstanceOf(VocabularyNameTakenError)
+    expect(userFilesCreateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('saveVocabularyTextAsync', () => {
+  beforeEach(() => {
+    mockFolders({
+      root: [file('f1', 'Keuken', FOLDER), file('bin', 'Afvalbak', FOLDER)],
+      f1: [file('p1', 'pan.jpg'), file('t1', 'pan.txt', 'text/plain'), file('p2', 'kom.jpg')],
+      bin: [file('p0', 'weg.jpg')],
+    })
+  })
+
+  it('overwrites the existing .txt, as me', async () => {
+    userFilesUpdateMock.mockResolvedValue({ data: { id: 't1' } })
+
+    expect(await saveVocabularyTextAsync('root', 'refresh-1', 'p1', 'de koekenpan')).toBe('t1')
+
+    expect(getUserDriveClientMock).toHaveBeenCalledWith('refresh-1')
+    expect(userFilesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 't1', media: { mimeType: 'text/plain', body: 'de koekenpan' } }))
+    expect(userFilesCreateMock).not.toHaveBeenCalled()
+  })
+
+  it('makes <name>.txt next to a picture that has none', async () => {
+    userFilesCreateMock.mockResolvedValue({ data: { id: 'tNew' } })
+
+    expect(await saveVocabularyTextAsync('root', 'r', 'p2', 'de kom')).toBe('tNew')
+
+    expect(userFilesCreateMock).toHaveBeenCalledWith(expect.objectContaining({
+      requestBody: { name: 'kom.txt', parents: ['f1'] },
+      media: { mimeType: 'text/plain', body: 'de kom' },
+    }))
+    expect(userFilesUpdateMock).not.toHaveBeenCalled()
+  })
+
+  it('writes nothing for a file that is not a picture in the folder', async () => {
+    expect(await saveVocabularyTextAsync('root', 'r', 't1', 'x')).toBeNull()
+    expect(await saveVocabularyTextAsync('root', 'r', 'p0', 'x')).toBeNull()
+
+    expect(userFilesUpdateMock).not.toHaveBeenCalled()
     expect(userFilesCreateMock).not.toHaveBeenCalled()
   })
 })

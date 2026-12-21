@@ -1,22 +1,28 @@
 import { useState } from 'react'
 
-export function EditableText({ text, saving, onSave, onDelete, textClassName, multiline = false }: {
+export function EditableText({ text, saving, onSave, onDelete, textClassName, multiline = false, placeholder, editLabel = 'Bewerken', label }: {
   text: string
   saving: boolean
+  // Resolving to false keeps the field open, so a failed save doesn't lose the draft.
   onSave: (text: string) => Promise<unknown>
   onDelete?: () => void
   textClassName: string
   // A text area that keeps Enter for new lines; ⌘/Ctrl+Enter saves.
   multiline?: boolean
+  // Shown instead of an empty text.
+  placeholder?: string
+  editLabel?: string
+  // The field's accessible name.
+  label?: string
 }) {
   const [draft, setDraft] = useState<string | null>(null)
 
   if (draft === null) {
     return (
       <div className="flex items-start justify-between gap-2 group">
-        <span className={textClassName}>{text}</span>
-        <span className="flex gap-2 shrink-0 opacity-0 group-hover:opacity-100">
-          <button onClick={() => setDraft(text)} className="text-xs text-gray-500 hover:underline">Bewerken</button>
+        {text || !placeholder ? <span className={textClassName}>{text}</span> : <span className="text-sm text-gray-500">{placeholder}</span>}
+        <span className="flex gap-2 shrink-0 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+          <button onClick={() => setDraft(text)} className="text-xs text-gray-500 hover:underline">{editLabel}</button>
           {onDelete && <button onClick={onDelete} disabled={saving} title="Optie verwijderen" className="text-xs text-red-400 hover:text-red-600">✕</button>}
         </span>
       </div>
@@ -25,7 +31,7 @@ export function EditableText({ text, saving, onSave, onDelete, textClassName, mu
 
   const save = async () => {
     if (!draft.trim() || draft.trim() === text) return setDraft(null)
-    await onSave(draft.trim())
+    if ((await onSave(draft.trim())) === false) return
     setDraft(null)
   }
 
@@ -33,6 +39,7 @@ export function EditableText({ text, saving, onSave, onDelete, textClassName, mu
     value: draft,
     onChange: (e: { target: { value: string } }) => setDraft(e.target.value),
     autoFocus: true,
+    'aria-label': label,
     className: 'flex-1 border rounded px-2 py-1 text-sm',
   }
 

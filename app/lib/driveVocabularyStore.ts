@@ -72,23 +72,54 @@ async function getOrCreateBinFolderAsync(rootFolderId: string, rootFiles: DriveF
   return res.data.id!
 }
 
-// Moves a picture and its .txt into the Afvalbak; false when it isn't a picture in the vocabulary folder.
-export async function movePictureToBinAsync(rootFolderId: string, pictureId: string): Promise<boolean> {
+type FoundPicture = { folders: VocabularyFolder[]; folder: VocabularyFolder; picture: VocabularyPicture }
+
+// Null when the id isn't a picture in the vocabulary folder, so the routes can't touch other Drive files.
+async function findPictureAsync(rootFolderId: string, pictureId: string): Promise<FoundPicture | null> {
   const folders = await listVocabularyFoldersAsync(rootFolderId)
   for (const folder of folders) {
     const picture = toVocabularyTopic(folder.topic, folder.files).pictures.find(p => p.id === pictureId)
-    if (!picture) continue
-
-    const rootFiles = folders.find(f => f.id === rootFolderId)!.files
-    const binId = await getOrCreateBinFolderAsync(rootFolderId, rootFiles)
-    const fileIds = [picture.id, picture.textFileId].filter((id): id is string => !!id)
-    const drive = getDriveClient()
-    await Promise.all(fileIds.map(fileId =>
-      drive.files.update({ fileId, addParents: binId, removeParents: folder.id, fields: 'id', supportsAllDrives: true })
-    ))
-    return true
+    if (picture) return { folders, folder, picture }
   }
-  return false
+  return null
+}
+
+// Moves a picture and its .txt into the Afvalbak; false when it isn't a picture in the vocabulary folder.
+export async function movePictureToBinAsync(rootFolderId: string, pictureId: string): Promise<boolean> {
+  const found = await findPictureAsync(rootFolderId, pictureId)
+  if (!found) return false
+
+  const { folders, folder, picture } = found
+  const rootFiles = folders.find(f => f.id === rootFolderId)!.files
+  const binId = await getOrCreateBinFolderAsync(rootFolderId, rootFiles)
+  const fileIds = [picture.id, picture.textFileId].filter((id): id is string => !!id)
+  const drive = getDriveClient()
+  await Promise.all(fileIds.map(fileId =>
+    drive.files.update({ fileId, addParents: binId, removeParents: folder.id, fields: 'id', supportsAllDrives: true })
+  ))
+  return true
+}
+
+// Writes the picture's meaning into its .txt as me, making `<name>.txt` next to it when it has none yet.
+// Returns the .txt's id, or null when the id isn't a picture in the vocabulary folder.
+export async function saveVocabularyTextAsync(rootFolderId: string, refreshToken: string, pictureId: string, text: string): Promise<string | null> {
+  const found = await findPictureAsync(rootFolderId, pictureId)
+  if (!found) return null
+
+  const { folder, picture } = found
+  const drive = getUserDriveClient(refreshToken)
+  const media = { mimeType: 'text/plain', body: text }
+  if (picture.textFileId) {
+    await drive.files.update({ fileId: picture.textFileId, media, fields: 'id', supportsAllDrives: true })
+    return picture.textFileId
+  }
+  const res = await drive.files.create({
+    requestBody: { name: `${baseName(picture.name)}.txt`, parents: [folder.id] },
+    media,
+    fields: 'id',
+    supportsAllDrives: true,
+  })
+  return res.data.id!
 }
 
 // Null when the file isn't a .txt, so the route can't be used to read other Drive files.

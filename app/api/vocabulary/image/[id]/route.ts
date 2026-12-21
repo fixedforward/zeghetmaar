@@ -3,7 +3,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { isDriveId } from '@/app/lib/driveArticleStore'
 import { getDriveMediaAsync } from '@/app/lib/driveListeningStore'
-import { getVocabularyFolderId, isImageMimeType, movePictureToBinAsync, VOCABULARY_FOLDER_NOT_SET } from '@/app/lib/driveVocabularyStore'
+import {
+  getVocabularyFolderId, isImageMimeType, movePictureToBinAsync, saveVocabularyTextAsync, VOCABULARY_FOLDER_NOT_SET,
+} from '@/app/lib/driveVocabularyStore'
+import { GOOGLE_LOGIN_AGAIN, isInvalidGrantError } from '@/app/lib/googleDriveAuth'
+import { readJsonBody } from '@/app/lib/requestBody'
+import { store } from '@/app/lib/store'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -50,5 +55,35 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   } catch (err) {
     console.error('[/api/vocabulary/image/[id]] Failed to move picture to the Afvalbak:', err)
     return NextResponse.json({ error: 'Kon de afbeelding niet naar de Afvalbak verplaatsen.' }, { status: 500 })
+  }
+}
+
+// Saves the picture's meaning `{ text }` in its .txt in Drive, as me; makes the .txt when it's missing.
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth()
+  const email = session?.user?.email
+  if (!session || !email) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+
+  const { id } = await params
+  if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
+
+  const folderId = getVocabularyFolderId()
+  if (!folderId) return NextResponse.json({ error: VOCABULARY_FOLDER_NOT_SET }, { status: 501 })
+
+  const body = await readJsonBody(req)
+  const text = typeof body.text === 'string' ? body.text.trim() : ''
+  if (!text) return NextResponse.json({ error: 'Schrijf de betekenis.' }, { status: 400 })
+
+  const refreshToken = await store.settings.getGoogleRefreshTokenAsync(email)
+  if (!refreshToken) return NextResponse.json({ error: GOOGLE_LOGIN_AGAIN }, { status: 403 })
+
+  try {
+    const textFileId = await saveVocabularyTextAsync(folderId, refreshToken, id, text)
+    if (!textFileId) return NextResponse.json({ error: 'Afbeelding niet gevonden in de afbeeldingenmap.' }, { status: 404 })
+    return NextResponse.json({ text, textFileId })
+  } catch (err) {
+    if (isInvalidGrantError(err)) return NextResponse.json({ error: GOOGLE_LOGIN_AGAIN }, { status: 403 })
+    console.error('[/api/vocabulary/image/[id]] Failed to save the meaning:', err)
+    return NextResponse.json({ error: 'Kon de uitleg niet opslaan in Drive.' }, { status: 500 })
   }
 }

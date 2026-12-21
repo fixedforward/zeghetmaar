@@ -13,6 +13,8 @@ export function useVocabularyPictures() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [texts, setTexts] = useState<Record<string, PictureText>>({})
+  // The pictures folder's Drive link; null until loaded or when it failed.
+  const [folderUrl, setFolderUrl] = useState<string | null>(null)
   const requested = useRef(false)
   const requestedTexts = useRef(new Set<string>())
 
@@ -21,6 +23,13 @@ export function useVocabularyPictures() {
     requested.current = true
     setLoading(true)
     setError(null)
+    fetch('/api/vocabulary/folder')
+      .then(async res => {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+        setFolderUrl(data.url)
+      })
+      .catch((err: Error) => console.error('[useVocabularyPictures] Failed to load the folder link:', err.message))
     fetch('/api/vocabulary')
       .then(async res => {
         const data = await res.json().catch(() => ({}))
@@ -74,5 +83,31 @@ export function useVocabularyPictures() {
     return null
   }, [])
 
-  return { topics, loading, error, texts, loadTopics, loadTexts, deletePictureAsync }
+  // Saves the meaning in the picture's .txt in Drive; returns the error message, or null when it worked.
+  const saveTextAsync = useCallback(async (picture: VocabularyPicture, text: string): Promise<string | null> => {
+    let saved: { text: string; textFileId: string }
+    try {
+      const res = await fetch(vocabularyImageUrl(picture), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+      saved = data
+    } catch (err) {
+      const message = (err as Error).message
+      console.error('[useVocabularyPictures] Failed to save text:', message)
+      return message
+    }
+    requestedTexts.current.add(picture.id)
+    setTexts(prev => ({ ...prev, [picture.id]: saved.text }))
+    setTopics(prev => prev.map(t => ({
+      ...t,
+      pictures: t.pictures.map(p => (p.id === picture.id ? { ...p, textFileId: saved.textFileId } : p)),
+    })))
+    return null
+  }, [])
+
+  return { topics, loading, error, texts, folderUrl, loadTopics, loadTexts, deletePictureAsync, saveTextAsync }
 }
