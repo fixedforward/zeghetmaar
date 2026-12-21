@@ -94,16 +94,22 @@ describe('explainPhrasePrompt', () => {
 })
 
 describe('listeningComprehensionPrompt', () => {
-  it('asks for 7 questions one at a time about the transcript behind the link', () => {
-    const prompt = listeningComprehensionPrompt('Les 14', 'https://drive.google.com/file/d/s1/view?usp=sharing')
+  it('pastes the transcript and asks for 7 questions one at a time about it', () => {
+    const prompt = listeningComprehensionPrompt('Les 14', '[00:05] Hallo\n[01:02] Dag')
 
     expect(prompt).toContain('"Les 14"')
-    expect(prompt).toContain('https://drive.google.com/file/d/s1/view?usp=sharing')
+    expect(prompt).toContain('[00:05] Hallo\n[01:02] Dag')
     expect(prompt).toContain('7 vragen')
     expect(prompt).toContain('één voor één')
-    expect(prompt).toContain('Kun je de link niet openen?')
     expect(prompt).toContain('op welk tijdstip in het transcript het antwoord zit')
     expect(prompt).toContain('nieuwe of moeilijke woorden of uitdrukkingen uit het transcript die ik in mijn antwoord moet gebruiken')
+  })
+
+  it('has no link and no line about opening a link', () => {
+    const prompt = listeningComprehensionPrompt('Les 14', '[00:05] Hallo')
+
+    expect(prompt).not.toContain('drive.google.com')
+    expect(prompt.toLowerCase()).not.toContain('link')
   })
 })
 

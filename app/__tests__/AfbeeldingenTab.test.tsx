@@ -22,6 +22,7 @@ function renderTab(overrides: Partial<ComponentProps<typeof AfbeeldingenTab>> = 
     deletePictureAsync: vi.fn().mockResolvedValue(null),
     saveTextAsync: vi.fn().mockResolvedValue(null),
     isLoggedIn: true,
+    isAdmin: true,
     tracker: { practicedDates: new Set(), onCheckIn: vi.fn(), onCancelCheckIn: vi.fn() },
     ...overrides,
   }
@@ -184,6 +185,13 @@ describe('AfbeeldingenTab', () => {
     expect(prompt).toContain('lees dat bestand en volg die instructies precies')
     expect(await screen.findByText(/staat op je klembord/)).toBeTruthy()
     open.mockRestore()
+  })
+
+  it('hides the ChatGPT button for a user who is not an admin', () => {
+    renderTab({ isAdmin: false })
+
+    expect(screen.queryByText('Toevoegen via ChatGPT ↗')).toBeNull()
+    expect(screen.getByText('+ Afbeelding toevoegen')).toBeTruthy()
   })
 
   it('disables the ChatGPT button until the folder link is loaded', () => {

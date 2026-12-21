@@ -63,3 +63,7 @@ export function sentencesAroundCues(cues: TranscriptCue[], firstCue: number, las
   const to = sentenceAt(cueStarts[lastCue] + cues[lastCue].text.length - 1)
   return sentences.slice(Math.max(0, from - around), to + around + 1).map(m => m[0].trim()).join(' ')
 }
+
+export function transcriptText(cues: TranscriptCue[]): string {
+  throw new Error('Not implemented')
+}

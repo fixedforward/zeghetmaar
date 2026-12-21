@@ -5,9 +5,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
 const {
-  requireUserMock, requireFoldersMock, isInsideMock, usageMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, userClientTokenMock, getBucketMock, bedrockConfigMock, bedrockChatMock,
+  requireUserMock, requireAdminMock, requireFoldersMock, isInsideMock, usageMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, userClientTokenMock, getBucketMock, bedrockConfigMock, bedrockChatMock,
 } = vi.hoisted(() => ({
   requireUserMock: vi.fn(),
+  requireAdminMock: vi.fn(),
   requireFoldersMock: vi.fn(),
   isInsideMock: vi.fn(),
   usageMock: vi.fn(),
@@ -22,7 +23,7 @@ const {
   bedrockChatMock: vi.fn(),
 }))
 
-vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
+vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock, requireAdminAsync: requireAdminMock }))
 vi.mock('@/app/lib/config', () => ({ config: { database: {} } }))
 vi.mock('@/app/lib/userFolders', async importOriginal => ({
   ...(await importOriginal<typeof import('@/app/lib/userFolders')>()),
@@ -155,8 +156,30 @@ describe('GET /api/vocabulary', () => {
 })
 
 describe('GET /api/vocabulary/folder', () => {
-  it('returns the Drive link of the Afbeeldingen folder of the logged-in user', async () => {
-    expect(await (await getFolder()).json()).toEqual({ url: 'https://drive.google.com/drive/folders/vocab-a' })
+  beforeEach(() => {
+    requireAdminMock.mockImplementation(async () => loggedInAs({ ...TEST_USER, isAdmin: true }))
+  })
+
+  it('returns the Drive link of the Afbeeldingen folder of the admin', async () => {
+    const res = await getFolder()
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ url: 'https://drive.google.com/drive/folders/vocab-a' })
+  })
+
+  it('returns 403 for a user who is not an admin', async () => {
+    requireAdminMock.mockImplementation(async () => noAccess())
+
+    const res = await getFolder()
+
+    expect(res.status).toBe(403)
+    expect(requireFoldersMock).not.toHaveBeenCalled()
+  })
+
+  it('requires login', async () => {
+    requireAdminMock.mockImplementation(async () => loggedOut())
+
+    expect((await getFolder()).status).toBe(401)
   })
 })
 

@@ -13,6 +13,7 @@ const ALL_TOPICS = ''
 
 type Props = ReturnType<typeof useVocabularyPictures> & {
   isLoggedIn: boolean
+  isAdmin?: boolean
   tracker: ComponentProps<typeof PracticeCounter>
 }
 

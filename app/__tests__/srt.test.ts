@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseSrt, findActiveCueIndex, sentencesAroundCues, findCueIndexByText } from '../lib/srt'
+import { parseSrt, findActiveCueIndex, sentencesAroundCues, findCueIndexByText, transcriptText } from '../lib/srt'
 
 describe('parseSrt', () => {
   it('reads timings and joins multi-line text', () => {
@@ -89,5 +89,18 @@ describe('findCueIndexByText', () => {
 
   it('is -1 when no line has that text', () => {
     expect(findCueIndexByText(cues, 'Misschien.', 1)).toBe(-1)
+  })
+})
+
+describe('transcriptText', () => {
+  it('writes one [mm:ss] line per cue', () => {
+    expect(transcriptText([
+      { start: 5, end: 6, text: 'Hallo' },
+      { start: 62.4, end: 64, text: 'Dag' },
+    ])).toBe('[00:05] Hallo\n[01:02] Dag')
+  })
+
+  it('is empty without cues', () => {
+    expect(transcriptText([])).toBe('')
   })
 })

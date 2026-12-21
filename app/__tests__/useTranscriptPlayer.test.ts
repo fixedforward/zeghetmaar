@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor, fireEvent } from '@testing-library/react'
 import { useTranscriptPlayer } from '../hooks/useTranscriptPlayer'
-import { buildChatGptExplainUrl, buildChatGptListeningComprehensionUrl } from '../lib/chatgpt'
+import * as chatgpt from '../lib/chatgpt'
+import { buildChatGptExplainUrl } from '../lib/chatgpt'
+import { listeningComprehensionPrompt } from '../lib/prompts'
+import { transcriptText } from '../lib/srt'
 
 const lesson = {
   id: 'f1',
@@ -344,14 +347,39 @@ describe('useTranscriptPlayer', () => {
     expect(openSpy.mock.calls[0][0]).toBe(buildChatGptExplainUrl('Twee.', 'Een. Twee. Drie.'))
   })
 
-  it('opens a ChatGPT comprehension check with a link to the transcript', async () => {
-    const { result } = await renderLoadedAsync()
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
-    vi.spyOn(window, 'focus').mockImplementation(() => {})
+  describe('comprehension check', () => {
+    it('opens ChatGPT with the transcript in the prompt', async () => {
+      const { result } = await renderLoadedAsync()
+      const open = vi.spyOn(chatgpt, 'openChatGptWithPromptAsync').mockResolvedValue('url')
 
-    act(() => result.current.checkComprehensionInChatGpt())
+      await act(() => result.current.checkComprehensionInChatGptAsync())
 
-    expect(openSpy.mock.calls[0][0]).toBe(buildChatGptListeningComprehensionUrl('Les 14', 's1'))
+      expect(open).toHaveBeenCalledWith(listeningComprehensionPrompt('Les 14', transcriptText(lesson.cues)))
+      expect(result.current.comprehensionPasteHint).toBe(false)
+      open.mockRestore()
+    })
+
+    it('shows the paste hint when the prompt went to the clipboard', async () => {
+      const { result } = await renderLoadedAsync()
+      const open = vi.spyOn(chatgpt, 'openChatGptWithPromptAsync').mockResolvedValue('clipboard')
+
+      await act(() => result.current.checkComprehensionInChatGptAsync())
+
+      expect(result.current.comprehensionPasteHint).toBe(true)
+      open.mockRestore()
+    })
+
+    it('opens it for a lesson without a subtitle file id too', async () => {
+      global.fetch = vi.fn().mockResolvedValue(ok({ ...lesson, subtitleFileId: null }))
+      const { result } = renderHook(() => useTranscriptPlayer('f1', 'v1'))
+      await waitFor(() => expect(result.current.lesson).not.toBeNull())
+      const open = vi.spyOn(chatgpt, 'openChatGptWithPromptAsync').mockResolvedValue('url')
+
+      await act(() => result.current.checkComprehensionInChatGptAsync())
+
+      expect(open).toHaveBeenCalledTimes(1)
+      open.mockRestore()
+    })
   })
 
   describe('subtitles on the video', () => {

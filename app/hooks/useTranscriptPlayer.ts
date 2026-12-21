@@ -170,7 +170,13 @@ export function useTranscriptPlayer(folderId: string, fileId: string) {
     openChatGptInBackground(buildChatGptListeningComprehensionUrl(lesson.name, lesson.subtitleFileId))
   }, [lesson])
 
+  const checkComprehensionInChatGptAsync = async (): Promise<void> => {
+    throw new Error('Not implemented')
+  }
+
   return {
+    comprehensionPasteHint: false,
+    checkComprehensionInChatGptAsync,
     mediaRef, lesson, error, activeIndex, subtitlesOn, duration,
     syncActiveCue, syncDuration, seekTo, playSegment, playHardToHear, linesAround, seekToCueBy, togglePlay, pause, skipBy, toggleSubtitles, contextAroundCues, explainCueInChatGpt, checkComprehensionInChatGpt,
   }

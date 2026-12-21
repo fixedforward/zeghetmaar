@@ -8,7 +8,7 @@ export function vocabularyImageUrl(picture: Pick<VocabularyPicture, 'id'>): stri
   return `/api/vocabulary/image/${picture.id}`
 }
 
-export function useVocabularyPictures() {
+export function useVocabularyPictures(_isAdmin = false) {
   const [topics, setTopics] = useState<VocabularyTopic[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

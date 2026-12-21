@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { buildChatGptExplainUrl, buildChatGptCheckAnswerUrl, buildChatGptListeningComprehensionUrl, driveShareUrl, openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
+import { buildChatGptExplainUrl, buildChatGptCheckAnswerUrl, openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
 
 describe('buildChatGptExplainUrl', () => {
   it('starts with the chatgpt.com prefilled-prompt URL', () => {
@@ -17,23 +17,6 @@ describe('buildChatGptExplainUrl', () => {
     const url = buildChatGptExplainUrl('tot ziens', 'Hij zei tot ziens en vertrok.')
     const decoded = decodeURIComponent(url.replace('https://chatgpt.com/?q=', ''))
     expect(decoded).toContain('Hij zei tot ziens en vertrok.')
-  })
-})
-
-describe('driveShareUrl', () => {
-  it('builds the normal Drive share link', () => {
-    expect(driveShareUrl('abc_123-X')).toBe('https://drive.google.com/file/d/abc_123-X/view?usp=sharing')
-  })
-})
-
-describe('buildChatGptListeningComprehensionUrl', () => {
-  it('puts a link to the transcript in the prompt instead of the transcript itself', () => {
-    const url = buildChatGptListeningComprehensionUrl('Les 14', 's1')
-    const decoded = decodeURIComponent(url.replace('https://chatgpt.com/?q=', ''))
-
-    expect(url.startsWith('https://chatgpt.com/?q=')).toBe(true)
-    expect(decoded).toContain('https://drive.google.com/file/d/s1/view?usp=sharing')
-    expect(decoded).toContain('"Les 14"')
   })
 })
 
