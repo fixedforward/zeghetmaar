@@ -1,13 +1,9 @@
-import { explainPhrasePrompt, checkAnswerPrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, languageIslandPrompt, languageIslandsQuizPrompt } from './prompts'
+import { explainPhrasePrompt, checkAnswerPrompt, listeningComprehensionPrompt, languageIslandPrompt, languageIslandsQuizPrompt } from './prompts'
 import type { LanguageIsland } from '../types'
 import { openPopupWindow } from './popup'
 
 export function buildChatGptExplainUrl(phrase: string, context?: string): string {
   return `https://chatgpt.com/?q=${encodeURIComponent(explainPhrasePrompt(phrase, context))}`
-}
-
-export function buildChatGptComprehensionUrl(articleText: string): string {
-  return `https://chatgpt.com/?q=${encodeURIComponent(comprehensionCheckPrompt(articleText))}`
 }
 
 // The normal "anyone with the link" share link: ChatGPT said it couldn't open the

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { practiceScenarioPrompt, evaluateAnswerPrompt, explainPhrasePrompt, comprehensionCheckPrompt, listeningComprehensionPrompt, checkAnswerPrompt, translateWordPrompt, generateExamplePrompt, languageIslandPrompt, languageIslandsQuizPrompt, islandQuizQuestionPrompt, islandQuizEvaluatePrompt, parseIslandVerdict, extractIslandQuestion, topicSentencesPrompt, extractTopicSentences, topicTranslationEvaluatePrompt, topicTranslationChatGptPrompt } from '../lib/prompts'
+import { practiceScenarioPrompt, evaluateAnswerPrompt, explainPhrasePrompt, listeningComprehensionPrompt, checkAnswerPrompt, translateWordPrompt, generateExamplePrompt, languageIslandPrompt, languageIslandsQuizPrompt, islandQuizQuestionPrompt, islandQuizEvaluatePrompt, parseIslandVerdict, extractIslandQuestion, topicSentencesPrompt, extractTopicSentences, topicTranslationEvaluatePrompt, topicTranslationChatGptPrompt } from '../lib/prompts'
 import type { WordEntry } from '../types'
 
 const basePhrase: WordEntry = {
@@ -90,24 +90,6 @@ describe('explainPhrasePrompt', () => {
     const prompt = explainPhrasePrompt('tot ziens', 'Hij zei tot ziens en vertrok.')
     expect(prompt).toContain('tot ziens')
     expect(prompt).toContain('Hij zei tot ziens en vertrok.')
-  })
-})
-
-describe('comprehensionCheckPrompt', () => {
-  it('asks for 7 questions and includes the whole article text', () => {
-    const prompt = comprehensionCheckPrompt('Eerste alinea.\n\nTweede alinea.')
-    expect(prompt).toContain('7 vragen')
-    expect(prompt).toContain('Eerste alinea.\n\nTweede alinea.')
-  })
-
-  it('asks for the rough paragraph that holds each answer', () => {
-    expect(comprehensionCheckPrompt('Tekst.')).toContain('in welke alinea het antwoord staat')
-  })
-
-  it('asks for new or difficult words from the text that I must use in my answer', () => {
-    const prompt = comprehensionCheckPrompt('Tekst.')
-    expect(prompt).toContain('nieuwe of moeilijke woorden of uitdrukkingen uit de tekst die ik in mijn antwoord moet gebruiken')
-    expect(prompt).toContain('Controleer in je feedback of ik ze gebruikt heb')
   })
 })
 

@@ -23,7 +23,7 @@ describe('orderTabGroups', () => {
   it('sorts the tabs inside each group by my order and keeps the rest in their default place', () => {
     const groups = orderTabGroups(['grammatica', 'quiz', 'links'])
 
-    expect(groups.find(g => g.id === 'oefenen')?.tabs).toEqual(['grammatica', 'quiz', 'cloze', 'oefensessie', 'taaleilanden', 'afbeeldingen'])
+    expect(groups.find(g => g.id === 'oefenen')?.tabs).toEqual(['grammatica', 'quiz', 'taaleilanden', 'afbeeldingen'])
     expect(groups.find(g => g.id === 'hulpmiddelen')?.tabs).toEqual(['links', 'herschrijver', 'vertaler'])
     expect(groups.map(g => g.id)).toEqual(TAB_GROUPS.map(g => g.id))
   })

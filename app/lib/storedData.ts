@@ -76,8 +76,8 @@ export function listeningVideoKey(videoName: string): string {
   return videoName.toLowerCase().replace(/\s+/g, '')
 }
 
-// Which Drive files the user ticked off: quiz files marked as prepared, articles marked as read.
-export const MARKED_FILE_KINDS = ['quiz', 'articles'] as const
+// Which Drive files the user ticked off: quiz files marked as prepared.
+export const MARKED_FILE_KINDS = ['quiz'] as const
 export type MarkedFileKind = (typeof MARKED_FILE_KINDS)[number]
 
 export function isMarkedFileKind(value: string): value is MarkedFileKind {

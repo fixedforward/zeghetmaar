@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { buildChatGptExplainUrl, buildChatGptCheckAnswerUrl, buildChatGptComprehensionUrl, buildChatGptListeningComprehensionUrl, driveShareUrl, openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
+import { buildChatGptExplainUrl, buildChatGptCheckAnswerUrl, buildChatGptListeningComprehensionUrl, driveShareUrl, openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
 
 describe('buildChatGptExplainUrl', () => {
   it('starts with the chatgpt.com prefilled-prompt URL', () => {
@@ -17,14 +17,6 @@ describe('buildChatGptExplainUrl', () => {
     const url = buildChatGptExplainUrl('tot ziens', 'Hij zei tot ziens en vertrok.')
     const decoded = decodeURIComponent(url.replace('https://chatgpt.com/?q=', ''))
     expect(decoded).toContain('Hij zei tot ziens en vertrok.')
-  })
-})
-
-describe('buildChatGptComprehensionUrl', () => {
-  it('builds a chatgpt.com prefilled-prompt URL containing the article text', () => {
-    const url = buildChatGptComprehensionUrl('Het weer is mooi vandaag.')
-    expect(url.startsWith('https://chatgpt.com/?q=')).toBe(true)
-    expect(decodeURIComponent(url.replace('https://chatgpt.com/?q=', ''))).toContain('Het weer is mooi vandaag.')
   })
 })
 

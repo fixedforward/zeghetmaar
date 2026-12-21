@@ -64,18 +64,6 @@ function requiredWordsInstruction(source: string): string {
   return `Noem bij elke vraag 1 tot 3 nieuwe of moeilijke woorden of uitdrukkingen uit ${source} die ik in mijn antwoord moet gebruiken. Controleer in je feedback of ik ze gebruikt heb en of dat goed ging.`
 }
 
-export function comprehensionCheckPrompt(articleText: string): string {
-  return [
-    `Ik leer Nederlands en heb de onderstaande tekst gelezen.`,
-    `Controleer mijn begrip van de tekst door mij 7 vragen erover te stellen, in het Nederlands.`,
-    `Zet bij elke vraag ongeveer in welke alinea het antwoord staat (bijv. "zie alinea 3"), zodat ik het kan teruglezen.`,
-    requiredWordsInstruction('de tekst'),
-    ONE_QUESTION_AT_A_TIME,
-    ``,
-    articleText,
-  ].join('\n')
-}
-
 // Links to the transcript instead of pasting it: a whole transcript is too long for a URL.
 export function listeningComprehensionPrompt(title: string, transcriptUrl: string): string {
   return [

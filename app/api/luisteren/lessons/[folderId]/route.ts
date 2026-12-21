@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { isDriveId } from '@/app/lib/driveArticleStore'
+import { isDriveId } from '@/app/lib/driveFolder'
 import { getListeningLessonAsync } from '@/app/lib/driveListeningStore'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ folderId: string }> }) {

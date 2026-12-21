@@ -1,7 +1,7 @@
 import { Readable } from 'stream'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { isDriveId } from '@/app/lib/driveArticleStore'
+import { isDriveId } from '@/app/lib/driveFolder'
 import { getDriveMediaAsync, isMediaMimeType } from '@/app/lib/driveListeningStore'
 
 const FORWARDED_HEADERS = ['content-type', 'content-length', 'content-range']

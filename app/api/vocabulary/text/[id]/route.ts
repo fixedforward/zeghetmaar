@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { isDriveId } from '@/app/lib/driveArticleStore'
+import { isDriveId } from '@/app/lib/driveFolder'
 import { readVocabularyTextAsync } from '@/app/lib/driveVocabularyStore'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

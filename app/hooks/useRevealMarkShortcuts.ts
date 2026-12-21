@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { isModalOpen, isTypingTarget } from '../lib/keyboard'
 
-// Anki-style card keys, shared by Cloze kaarten, Quiz and Taaleilanden: Space/Enter shows
+// Anki-style card keys, shared by Quiz, Taaleilanden and Afbeeldingen: Space/Enter shows
 // the answer, then 1 = Fout and 2 = Goed. Keys typed in a field, with ⌘/Ctrl/Alt or while a modal is open are left alone.
 export function useRevealMarkShortcuts(active: boolean, revealed: boolean, reveal: () => void, mark: (correct: boolean) => void) {
   useEffect(() => {

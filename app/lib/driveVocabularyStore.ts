@@ -1,7 +1,7 @@
 import { Readable } from 'stream'
 import { config } from './config'
 import { getDriveClient, getUserDriveClient } from './driveClient'
-import { FOLDER_MIME, listDriveFolderFilesAsync, type DriveFile } from './driveArticleStore'
+import { FOLDER_MIME, listDriveFolderFilesAsync, type DriveFile } from './driveFolder'
 import { baseName } from './fileName'
 import { readDriveTextFileAsync } from './driveQuizStore'
 import { pictureExtension, type PictureMimeType } from './pictureUpload'

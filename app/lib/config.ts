@@ -15,12 +15,9 @@ export interface AppConfig {
       uri: string
       dbName: string
     }
-    // Reads the quiz, article, listening and vocabulary folders on Drive.
+    // Reads the quiz, listening and vocabulary folders on Drive.
     serviceAccount: Record<string, unknown>
     googleQuizFolder?: {
-      folderId: string
-    }
-    googleArticlesFolder?: {
       folderId: string
     }
     googleListeningFolder?: {

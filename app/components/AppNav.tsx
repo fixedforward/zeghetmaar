@@ -5,7 +5,7 @@ import { TabIcon, type IconName } from './TabIcon'
 
 type Props = {
   activeTab: Tab
-  // The menu groups, with the tabs in my order from Instellingen.
+  // The menu groups with only the shown tabs, in my order from Instellingen.
   groups: TabGroup[]
   doneToday: Set<Tab>
   onSelect: (tab: Tab) => void
@@ -60,7 +60,7 @@ export function SideNav({ activeTab, groups, doneToday, onSelect, onOpenSettings
     <nav aria-label="Hoofdmenu" className="hidden md:flex flex-col gap-5 w-60 shrink-0 h-screen sticky top-0 overflow-y-auto border-r border-gray-200 bg-white px-3 py-5">
       <div className="flex items-center gap-2.5 px-2">
         <span className="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center">
-          <TabIcon name="oefensessie" className="w-5 h-5" />
+          <TabIcon name="logo" className="w-5 h-5" />
         </span>
         <div>
           <p className="font-display text-lg font-bold leading-tight">Zeg Het Maar</p>
@@ -82,7 +82,7 @@ type Sheet = 'oefenen' | 'meer'
 export function BottomNav({ activeTab, groups, doneToday, onSelect, onOpenSettings }: Props) {
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const practiceGroup = groups.find(g => g.id === 'oefenen')
-  const directTabs: Tab[] = ['fraselijst', 'luisteren']
+  const directTabs = (['fraselijst', 'luisteren'] as Tab[]).filter(tab => groups.some(g => g.tabs.includes(tab)))
   const inMeer = activeTab !== 'vandaag' && !directTabs.includes(activeTab) && !practiceGroup?.tabs.includes(activeTab)
 
   const select = (tab: Tab) => {
@@ -107,7 +107,7 @@ export function BottomNav({ activeTab, groups, doneToday, onSelect, onOpenSettin
     <>
       <nav aria-label="Hoofdmenu" className="md:hidden fixed inset-x-0 bottom-0 z-20 flex border-t border-gray-200 bg-white px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {barButton('vandaag', TAB_LABELS.vandaag, 'vandaag', activeTab === 'vandaag', () => select('vandaag'))}
-        {practiceGroup && barButton('oefenen', 'Oefenen', 'cloze', practiceGroup.tabs.includes(activeTab), () => setSheet('oefenen'))}
+        {practiceGroup && barButton('oefenen', 'Oefenen', 'oefenen', practiceGroup.tabs.includes(activeTab), () => setSheet('oefenen'))}
         {directTabs.map(tab => barButton(tab, TAB_LABELS[tab], tab, activeTab === tab, () => select(tab)))}
         {barButton('meer', 'Meer', 'meer', inMeer, () => setSheet('meer'))}
       </nav>

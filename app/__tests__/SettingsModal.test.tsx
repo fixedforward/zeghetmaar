@@ -4,7 +4,7 @@ import { SettingsModal } from '../components/SettingsModal'
 import { TAB_GROUPS } from '../config/tabs'
 
 function renderModal() {
-  const tabOrder = { groups: TAB_GROUPS, moveUp: vi.fn(), moveDown: vi.fn() }
+  const tabSettings = { groups: TAB_GROUPS, visibleGroups: TAB_GROUPS, hidden: new Set(['vertaler'] as const), moveUp: vi.fn(), moveDown: vi.fn(), toggleHidden: vi.fn() }
   render(
     <SettingsModal
       isOpen
@@ -17,22 +17,31 @@ function renderModal() {
       session={null}
       onSignIn={vi.fn()}
       onSignOut={vi.fn()}
-      tabOrder={tabOrder}
+      tabSettings={tabSettings}
     />,
   )
-  return tabOrder
+  return tabSettings
 }
 
 describe('SettingsModal', () => {
   it('moves a menu tab up or down inside its group', () => {
-    const tabOrder = renderModal()
+    const tabSettings = renderModal()
 
-    expect(screen.getByText('Volgorde van het menu')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Cloze omhoog' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Taaleilanden omhoog' }))
     fireEvent.click(screen.getByRole('button', { name: 'Herschrijver omlaag' }))
 
-    expect(tabOrder.moveUp).toHaveBeenCalledWith('cloze')
-    expect(tabOrder.moveDown).toHaveBeenCalledWith('herschrijver')
+    expect(tabSettings.moveUp).toHaveBeenCalledWith('taaleilanden')
+    expect(tabSettings.moveDown).toHaveBeenCalledWith('herschrijver')
+  })
+
+  it('shows which tabs are hidden and toggles one', () => {
+    const tabSettings = renderModal()
+
+    expect((screen.getByRole('checkbox', { name: 'Engels → Nederlands tonen' }) as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByRole('checkbox', { name: 'Quiz tonen' }) as HTMLInputElement).checked).toBe(true)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Quiz tonen' }))
+    expect(tabSettings.toggleHidden).toHaveBeenCalledWith('quiz')
   })
 
   it('cannot move the first tab of a group up or the last one down', () => {
@@ -40,6 +49,6 @@ describe('SettingsModal', () => {
 
     expect((screen.getByRole('button', { name: 'Quiz omhoog' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Handige links omlaag' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Artikelen omhoog' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Luisteren omhoog' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

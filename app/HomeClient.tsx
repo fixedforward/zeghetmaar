@@ -7,17 +7,14 @@ import { DEFAULT_MODEL } from './config/models'
 import { useWords } from './hooks/useWords'
 import { useAiChat } from './hooks/useAiChat'
 import { usePhrasePractice } from './hooks/usePhrasePractice'
-import { useOefenSessie } from './hooks/useOefenSessie'
 import { useQuiz } from './hooks/useQuiz'
-import { useCloze } from './hooks/useCloze'
-import { useArticles } from './hooks/useArticles'
 import { useListeningTree } from './hooks/useListeningTree'
 import { useLanguageIslands } from './hooks/useLanguageIslands'
 import { useUsefulLinks } from './hooks/useUsefulLinks'
 import { useNotes } from './hooks/useNotes'
 import { usePracticeTracker } from './hooks/usePracticeTracker'
 import { useSettingsModal } from './hooks/useSettingsModal'
-import { useTabOrder } from './hooks/useTabOrder'
+import { useTabSettings } from './hooks/useTabSettings'
 import { useTheme } from './hooks/useTheme'
 import { TAB_LABELS, isTab } from './config/tabs'
 import { chatGptGoalsFor, currentStreak, dailyGoalsFor, goalPracticedDays } from './lib/dailyGoals'
@@ -31,10 +28,7 @@ import { VertalerTab } from './components/VertalerTab'
 import { HandigeLinksTab } from './components/HandigeLinksTab'
 import { NotitiesTab } from './components/NotitiesTab'
 import { GrammaticaTab } from './components/GrammaticaTab'
-import { OefenSessieTab } from './components/OefenSessieTab'
 import { QuizTab } from './components/QuizTab'
-import { ClozeTab } from './components/ClozeTab'
-import { ArtikelenTab } from './components/ArtikelenTab'
 import { LuisterenTab } from './components/LuisterenTab'
 import { TaaleilandenTab } from './components/TaaleilandenTab'
 import { AfbeeldingenTab } from './components/AfbeeldingenTab'
@@ -55,12 +49,9 @@ export default function HomeClient() {
   const [activeModel, setActiveModel] = useState(DEFAULT_MODEL)
   const [authError, setAuthError] = useState<string | null>(null)
   const { data: session } = useSession()
-  const oefenSessieTracker = usePracticeTracker('oefensessie', !!session)
   const quizTracker = usePracticeTracker('quiz', !!session)
-  const clozeTracker = usePracticeTracker('cloze', !!session)
   const taaleilandenTracker = usePracticeTracker('taaleilanden', !!session)
   const afbeeldingenTracker = usePracticeTracker('afbeeldingen', !!session)
-  const artikelenTracker = usePracticeTracker('artikelen', !!session)
   const luisterenTracker = usePracticeTracker('luisteren', !!session)
   const chatGptTrackers = {
     schrijven: usePracticeTracker('schrijven', !!session),
@@ -70,24 +61,21 @@ export default function HomeClient() {
   const words = useWords(activeModel)
   const chat = useAiChat(activeModel)
   const practice = usePhrasePractice(activeModel, words.words)
-  const oefenSessie = useOefenSessie(activeModel, oefenSessieTracker.markPracticedToday)
   const quiz = useQuiz(quizTracker.markPracticedToday)
-  const cloze = useCloze(clozeTracker.markPracticedToday)
-  const articles = useArticles(artikelenTracker.markPracticedToday)
   const listeningTree = useListeningTree()
   const languageIslands = useLanguageIslands()
   const usefulLinks = useUsefulLinks()
   const notes = useNotes()
   const vocabularyPictures = useVocabularyPictures()
   const settingsModal = useSettingsModal()
-  const tabOrder = useTabOrder()
+  const tabSettings = useTabSettings()
   const { theme, setTheme } = useTheme()
 
   const selectTab = (tab: Tab) => {
     setActiveTab(tab)
     window.scrollTo(0, 0)
     if (tab === 'quiz') quiz.loadFiles()
-    if (tab === 'oefensessie' || tab === 'fraselijst' || tab === 'cloze' || tab === 'vandaag') words.loadWords()
+    if (tab === 'fraselijst' || tab === 'vandaag') words.loadWords()
   }
 
   useEffect(() => {
@@ -111,12 +99,9 @@ export default function HomeClient() {
 
   useEffect(() => {
     if (session) {
-      oefenSessieTracker.loadPracticeLog()
       quizTracker.loadPracticeLog()
-      clozeTracker.loadPracticeLog()
       taaleilandenTracker.loadPracticeLog()
       afbeeldingenTracker.loadPracticeLog()
-      artikelenTracker.loadPracticeLog()
       luisterenTracker.loadPracticeLog()
       chatGptTrackers.schrijven.loadPracticeLog()
       chatGptTrackers.actiebeschrijving.loadPracticeLog()
@@ -124,8 +109,8 @@ export default function HomeClient() {
     }
   }, [
     session,
-    oefenSessieTracker.loadPracticeLog, quizTracker.loadPracticeLog, clozeTracker.loadPracticeLog,
-    taaleilandenTracker.loadPracticeLog, afbeeldingenTracker.loadPracticeLog, artikelenTracker.loadPracticeLog, luisterenTracker.loadPracticeLog,
+    quizTracker.loadPracticeLog,
+    taaleilandenTracker.loadPracticeLog, afbeeldingenTracker.loadPracticeLog, luisterenTracker.loadPracticeLog,
     chatGptTrackers.schrijven.loadPracticeLog,
     chatGptTrackers.actiebeschrijving.loadPracticeLog,
     quiz.loadPreparedFileIds,
@@ -136,11 +121,8 @@ export default function HomeClient() {
   const today = todayLocalIso()
   const practicedDates = {
     quiz: quizTracker.practicedDates,
-    cloze: clozeTracker.practicedDates,
-    oefensessie: oefenSessieTracker.practicedDates,
     taaleilanden: taaleilandenTracker.practicedDates,
     afbeeldingen: afbeeldingenTracker.practicedDates,
-    artikelen: artikelenTracker.practicedDates,
     luisteren: luisterenTracker.practicedDates,
     schrijven: chatGptTrackers.schrijven.practicedDates,
     actiebeschrijving: chatGptTrackers.actiebeschrijving.practicedDates,
@@ -149,7 +131,7 @@ export default function HomeClient() {
   const practicedDays = goalPracticedDays(practicedDates)
   const navProps = {
     activeTab,
-    groups: tabOrder.groups,
+    groups: tabSettings.visibleGroups,
     doneToday: new Set<Tab>(goals.filter(g => g.done).map(g => g.tab)),
     onSelect: selectTab,
     onOpenSettings: settingsModal.open,
@@ -198,18 +180,6 @@ export default function HomeClient() {
           {activeTab === 'links' && <ErrorBoundary><HandigeLinksTab {...usefulLinks} isLoggedIn={!!session} /></ErrorBoundary>}
           {activeTab === 'notities' && <ErrorBoundary><NotitiesTab {...notes} isLoggedIn={!!session} /></ErrorBoundary>}
           {activeTab === 'grammatica' && <ErrorBoundary><GrammaticaTab {...notes} isLoggedIn={!!session} /></ErrorBoundary>}
-          {activeTab === 'oefensessie' && (
-            <ErrorBoundary>
-              <OefenSessieTab
-                {...oefenSessie}
-                {...words}
-                isLoggedIn={!!session}
-                practicedDates={oefenSessieTracker.practicedDates}
-                onCheckIn={oefenSessieTracker.markPracticedToday}
-                onCancelCheckIn={oefenSessieTracker.cancelPracticedToday}
-              />
-            </ErrorBoundary>
-          )}
           {activeTab === 'quiz' && (
             <ErrorBoundary>
               <QuizTab
@@ -219,34 +189,6 @@ export default function HomeClient() {
                 practicedDates={quizTracker.practicedDates}
                 onCheckIn={quizTracker.markPracticedToday}
                 onCancelCheckIn={quizTracker.cancelPracticedToday}
-              />
-            </ErrorBoundary>
-          )}
-          {activeTab === 'cloze' && (
-            <ErrorBoundary>
-              <ClozeTab
-                {...cloze}
-                {...words}
-                isLoggedIn={!!session}
-                tracker={{
-                  practicedDates: clozeTracker.practicedDates,
-                  onCheckIn: clozeTracker.markPracticedToday,
-                  onCancelCheckIn: clozeTracker.cancelPracticedToday,
-                }}
-              />
-            </ErrorBoundary>
-          )}
-          {activeTab === 'artikelen' && (
-            <ErrorBoundary>
-              <ArtikelenTab
-                {...articles}
-                isLoggedIn={!!session}
-                words={words}
-                tracker={{
-                  practicedDates: artikelenTracker.practicedDates,
-                  onCheckIn: artikelenTracker.markPracticedToday,
-                  onCancelCheckIn: artikelenTracker.cancelPracticedToday,
-                }}
               />
             </ErrorBoundary>
           )}
@@ -306,7 +248,7 @@ export default function HomeClient() {
         session={session}
         onSignIn={() => signIn('google')}
         onSignOut={() => signOut()}
-        tabOrder={tabOrder}
+        tabSettings={tabSettings}
       />
     </div>
   )

@@ -1,4 +1,4 @@
-export type Tab = 'vandaag' | 'herschrijver' | 'vertaler' | 'fraselijst' | 'links' | 'quiz' | 'oefensessie' | 'cloze' | 'artikelen' | 'luisteren' | 'taaleilanden' | 'notities' | 'afbeeldingen' | 'grammatica'
+export type Tab = 'vandaag' | 'herschrijver' | 'vertaler' | 'fraselijst' | 'links' | 'quiz' | 'luisteren' | 'taaleilanden' | 'notities' | 'afbeeldingen' | 'grammatica'
 
 export interface QuizFile {
   id: string
@@ -112,24 +112,6 @@ export interface Phrase {
   updatedAt: string
 }
 
-
-export interface ArticleItem {
-  id: string
-  name: string
-  kind: 'folder' | 'article'
-}
-
-export interface ArticleFolder {
-  id: string
-  name: string
-  items: ArticleItem[]
-}
-
-export interface Article {
-  id: string
-  name: string
-  paragraphs: string[]
-}
 
 export interface TranscriptCue {
   start: number

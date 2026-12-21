@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { useWords } from './useWords'
 
-// Opens AddPhraseModal prefilled with a phrase, e.g. text selected in an article or transcript.
+// Opens AddPhraseModal prefilled with a phrase, e.g. text selected in a transcript.
 export function useAddPhraseModal(words: ReturnType<typeof useWords>) {
   const [open, setOpen] = useState(false)
 

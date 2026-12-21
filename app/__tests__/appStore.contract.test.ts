@@ -163,7 +163,7 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
 
   describe('practice log', () => {
     it('starts empty', async () => {
-      expect(await store.practiceLog.getDatesAsync('oefensessie')).toEqual([])
+      expect(await store.practiceLog.getDatesAsync('taaleilanden')).toEqual([])
     })
 
     it('markDateAsync adds the date and returns every date of that type, sorted', async () => {
@@ -180,10 +180,10 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
     })
 
     it('keeps each practice type separate', async () => {
-      await store.practiceLog.markDateAsync('oefensessie', '2026-01-01')
+      await store.practiceLog.markDateAsync('taaleilanden', '2026-01-01')
       await store.practiceLog.markDateAsync('quiz', '2026-09-19')
 
-      expect(await store.practiceLog.getDatesAsync('oefensessie')).toEqual(['2026-01-01'])
+      expect(await store.practiceLog.getDatesAsync('taaleilanden')).toEqual(['2026-01-01'])
       expect(await store.practiceLog.getDatesAsync('quiz')).toEqual(['2026-09-19'])
     })
 
@@ -220,13 +220,6 @@ describe.each(stores)('%s store', (_name, createEmptyStoreAsync) => {
       expect(await store.markedFiles.setMarkedAsync('quiz', 'fileA', true)).toEqual(['fileA'])
     })
 
-    it('keeps quiz files and articles separate', async () => {
-      await store.markedFiles.setMarkedAsync('quiz', 'fileA', true)
-      await store.markedFiles.setMarkedAsync('articles', 'art1', true)
-
-      expect(await store.markedFiles.getIdsAsync('quiz')).toEqual(['fileA'])
-      expect(await store.markedFiles.getIdsAsync('articles')).toEqual(['art1'])
-    })
   })
 
   describe('listening links', () => {

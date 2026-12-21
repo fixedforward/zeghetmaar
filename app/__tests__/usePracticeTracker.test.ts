@@ -26,7 +26,7 @@ describe('usePracticeTracker', () => {
 
   it('does nothing when not logged in', () => {
     global.fetch = vi.fn()
-    const { result } = renderHook(() => usePracticeTracker('oefensessie', false))
+    const { result } = renderHook(() => usePracticeTracker('taaleilanden', false))
 
     act(() => { result.current.loadPracticeLog() })
     act(() => { result.current.markPracticedToday() })
@@ -37,13 +37,13 @@ describe('usePracticeTracker', () => {
 
   it('marks today as practiced, optimistically and via POST, only once per session', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true } as Response)
-    const { result } = renderHook(() => usePracticeTracker('oefensessie', true))
+    const { result } = renderHook(() => usePracticeTracker('taaleilanden', true))
 
     act(() => { result.current.markPracticedToday() })
 
     expect(result.current.practicedDates.size).toBe(1)
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(fetch).toHaveBeenCalledWith('/api/practice-log/oefensessie', expect.objectContaining({ method: 'POST' }))
+    expect(fetch).toHaveBeenCalledWith('/api/practice-log/taaleilanden', expect.objectContaining({ method: 'POST' }))
 
     act(() => { result.current.markPracticedToday() })
     // Second call this session is a no-op — already marked, no duplicate POST.
@@ -68,7 +68,7 @@ describe('usePracticeTracker', () => {
 
   it('cancels a manual check-in, optimistically and via DELETE', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true } as Response)
-    const { result } = renderHook(() => usePracticeTracker('oefensessie', true))
+    const { result } = renderHook(() => usePracticeTracker('taaleilanden', true))
 
     act(() => { result.current.markPracticedToday() })
     expect(result.current.practicedDates.size).toBe(1)
@@ -76,7 +76,7 @@ describe('usePracticeTracker', () => {
     act(() => { result.current.cancelPracticedToday() })
 
     expect(result.current.practicedDates.size).toBe(0)
-    expect(fetch).toHaveBeenLastCalledWith('/api/practice-log/oefensessie', expect.objectContaining({ method: 'DELETE' }))
+    expect(fetch).toHaveBeenLastCalledWith('/api/practice-log/taaleilanden', expect.objectContaining({ method: 'DELETE' }))
   })
 
   it('allows re-marking today after canceling', () => {
@@ -119,15 +119,15 @@ describe('usePracticeTracker', () => {
     vi.useRealTimers()
   })
 
-  it('keeps oefensessie and quiz trackers independent', () => {
+  it('keeps taaleilanden and quiz trackers independent', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true } as Response)
-    const oefensessie = renderHook(() => usePracticeTracker('oefensessie', true))
+    const taaleilanden = renderHook(() => usePracticeTracker('taaleilanden', true))
     const quiz = renderHook(() => usePracticeTracker('quiz', true))
 
-    act(() => { oefensessie.result.current.markPracticedToday() })
+    act(() => { taaleilanden.result.current.markPracticedToday() })
 
-    expect(oefensessie.result.current.practicedDates.size).toBe(1)
+    expect(taaleilanden.result.current.practicedDates.size).toBe(1)
     expect(quiz.result.current.practicedDates.size).toBe(0)
-    expect(fetch).toHaveBeenCalledWith('/api/practice-log/oefensessie', expect.objectContaining({ method: 'POST' }))
+    expect(fetch).toHaveBeenCalledWith('/api/practice-log/taaleilanden', expect.objectContaining({ method: 'POST' }))
   })
 })

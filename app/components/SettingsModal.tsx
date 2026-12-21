@@ -1,6 +1,6 @@
 import { MODEL_OPTIONS } from '../config/models'
 import { TAB_LABELS } from '../config/tabs'
-import type { useTabOrder } from '../hooks/useTabOrder'
+import type { useTabSettings } from '../hooks/useTabSettings'
 import type { useSettingsModal } from '../hooks/useSettingsModal'
 import { THEME_CHOICES, type ThemeChoice } from '../lib/theme'
 import { useHealthCheck } from '../hooks/useHealthCheck'
@@ -21,11 +21,11 @@ type Props = ReturnType<typeof useSettingsModal> & {
   session: SessionLike | null
   onSignIn: () => void
   onSignOut: () => void
-  tabOrder: ReturnType<typeof useTabOrder>
+  tabSettings: ReturnType<typeof useTabSettings>
 }
 
 export function SettingsModal(props: Props) {
-  const { isOpen, close, activeModel, setActiveModel, theme, setTheme, session, onSignIn, onSignOut, tabOrder } = props
+  const { isOpen, close, activeModel, setActiveModel, theme, setTheme, session, onSignIn, onSignOut, tabSettings } = props
   const mongoCheck = useHealthCheck('/api/health/mongo')
 
   if (!isOpen) return null
@@ -120,16 +120,26 @@ export function SettingsModal(props: Props) {
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Volgorde van het menu</p>
-          {tabOrder.groups.map(group => (
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Menu</p>
+          <p className="text-xs text-gray-500">Vink een tab uit om hem te verbergen; ↑/↓ verandert de volgorde in zijn groep.</p>
+          {tabSettings.groups.map(group => (
             <div key={group.id} className="space-y-1">
               <p className="text-xs text-gray-500">{group.label}</p>
               <ul className="space-y-1">
                 {group.tabs.map((tab, i) => (
                   <li key={tab} className="flex items-center gap-2 border rounded px-2 py-1.5">
-                    <span className="flex-1 text-sm text-gray-800">{TAB_LABELS[tab]}</span>
+                    <label className="flex flex-1 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={!tabSettings.hidden.has(tab)}
+                        onChange={() => tabSettings.toggleHidden(tab)}
+                        aria-label={`${TAB_LABELS[tab]} tonen`}
+                        className="shrink-0"
+                      />
+                      <span className={`text-sm ${tabSettings.hidden.has(tab) ? 'text-gray-400' : 'text-gray-800'}`}>{TAB_LABELS[tab]}</span>
+                    </label>
                     <button
-                      onClick={() => tabOrder.moveUp(tab)}
+                      onClick={() => tabSettings.moveUp(tab)}
                       disabled={i === 0}
                       title="Omhoog"
                       aria-label={`${TAB_LABELS[tab]} omhoog`}
@@ -138,7 +148,7 @@ export function SettingsModal(props: Props) {
                       ↑
                     </button>
                     <button
-                      onClick={() => tabOrder.moveDown(tab)}
+                      onClick={() => tabSettings.moveDown(tab)}
                       disabled={i === group.tabs.length - 1}
                       title="Omlaag"
                       aria-label={`${TAB_LABELS[tab]} omlaag`}

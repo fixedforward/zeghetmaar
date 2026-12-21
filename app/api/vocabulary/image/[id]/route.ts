@@ -1,7 +1,7 @@
 import { Readable } from 'stream'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { isDriveId } from '@/app/lib/driveArticleStore'
+import { isDriveId } from '@/app/lib/driveFolder'
 import { getDriveMediaAsync } from '@/app/lib/driveListeningStore'
 import {
   getVocabularyFolderId, isImageMimeType, movePictureToBinAsync, saveVocabularyTextAsync, VOCABULARY_FOLDER_NOT_SET,
