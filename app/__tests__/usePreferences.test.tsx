@@ -149,6 +149,31 @@ describe('usePreferences', () => {
     expect(localStorage.getItem('luisteren-video-size')).toBeNull()
   })
 
+  it('writes the localStorage copy of a theme that comes from the server', async () => {
+    const { wrapper } = createPreferencesServer({ theme: 'donker' })
+    const { result } = renderHook(() => usePreferences(), { wrapper })
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+
+    expect(localStorage.getItem('theme')).toBe('donker')
+  })
+
+  it('forgets the preferences at logout and does not bring an old change back at the next login', async () => {
+    const { wrapper, server } = createPreferencesServer({ videoSize: 'klein' })
+    const { result, rerender } = renderHook(() => usePreferences(), { wrapper })
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    act(() => result.current.setPreference('videoSize', 'groot'))
+
+    sessionMock.mockReturnValue({ status: 'unauthenticated', data: null })
+    rerender()
+    expect(result.current).toMatchObject({ preferences: {}, loaded: false })
+
+    server.videoSize = 'middel'
+    authenticated()
+    rerender()
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(result.current.preferences.videoSize).toBe('middel')
+  })
+
   it('without a provider gives empty preferences and a setter that does nothing', () => {
     const { result } = renderHook(() => usePreferences())
 

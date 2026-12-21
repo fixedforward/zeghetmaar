@@ -2,10 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { TaaleilandenTab } from '../components/TaaleilandenTab'
 import * as apiClient from '../lib/apiClient'
+import { createPreferencesServer, type PreferencesServer } from './helpers/preferencesServer'
+
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated', data: { user: { email: 'ann@example.com' } } }) }))
 
 const island = { id: 'i1', english: 'See you later', options: ['Tot straks.'], createdAt: '2026-01-01T00:00:00.000Z' }
 
-function renderTab(islands = [island]) {
+function renderTab(islands = [island], wrapper?: PreferencesServer['wrapper']) {
   const props = {
     islands,
     loading: false,
@@ -21,7 +24,7 @@ function renderTab(islands = [island]) {
     deleteOptionAsync: vi.fn(),
     deleteIslandAsync: vi.fn(),
   }
-  render(<TaaleilandenTab {...props} isLoggedIn tracker={{ practicedDates: new Set<string>(), onCheckIn: vi.fn(), onCancelCheckIn: vi.fn() }} />)
+  render(<TaaleilandenTab {...props} isLoggedIn tracker={{ practicedDates: new Set<string>(), onCheckIn: vi.fn(), onCancelCheckIn: vi.fn() }} />, { wrapper })
   return props
 }
 
@@ -141,9 +144,9 @@ describe('TaaleilandenTab', () => {
     expect(screen.queryByRole('button', { name: '›' })).toBeNull()
   })
 
-  it('Oefenen opens a modal that explains the three ways, with 10 per session by default', () => {
-    localStorage.clear()
-    renderTab()
+  it('Oefenen opens a modal that explains the three ways, with 10 per session by default', async () => {
+    const server = createPreferencesServer()
+    renderTab([island], server.wrapper)
 
     fireEvent.click(screen.getByText('Oefenen'))
 
@@ -154,7 +157,7 @@ describe('TaaleilandenTab', () => {
     expect(modal.getAllByText('gratis')).toHaveLength(2)
 
     fireEvent.change(modal.getByLabelText('Aantal taaleilanden per sessie'), { target: { value: '5' } })
-    expect(localStorage.getItem('taaleilanden-practice-size')).toBe('5')
+    await waitFor(() => expect(server.puts()).toEqual([{ islandPracticeSize: 5 }]))
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()

@@ -9,7 +9,7 @@ import { useSwipeGestures } from '../hooks/useSwipeGestures'
 import { useVideoSize } from '../hooks/useVideoSize'
 import { useHardToHearPhrases } from '../hooks/useHardToHearPhrases'
 import { useHardToHearPractice } from '../hooks/useHardToHearPractice'
-import { saveLastVideo } from '../hooks/useLastVideo'
+import { usePreferences } from '../hooks/usePreferences'
 import { ChatGptSelectionLink } from './ChatGptSelectionLink'
 import { AddPhraseModal } from './AddPhraseModal'
 import { HardToHearPractice } from './HardToHearPractice'
@@ -53,12 +53,13 @@ export function TranscriptPlayer({ folderId, fileId }: { folderId: string; fileI
   const [helpOpen, setHelpOpen] = useState(false)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const { size, setSize } = useVideoSize()
+  const { setPreference } = usePreferences()
   const sizeClasses = VIDEO_SIZES[size]
 
   const lessonName = player.lesson?.name
   useEffect(() => {
-    if (lessonName) saveLastVideo({ folderId, fileId, name: lessonName })
-  }, [folderId, fileId, lessonName])
+    if (lessonName) setPreference('lastVideo', { folderId, fileId, name: lessonName })
+  }, [folderId, fileId, lessonName, setPreference])
 
   // Keeps the current line at the top of the transcript list, also right after opening it.
   // Scrolls only the list, not the whole page, so the video stays in view.

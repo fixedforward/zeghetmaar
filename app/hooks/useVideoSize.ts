@@ -1,28 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_VIDEO_SIZE, isVideoSize, type VideoSize } from '../lib/videoSize'
-
-export const VIDEO_SIZE_STORAGE_KEY = 'luisteren-video-size'
+import { usePreferences } from './usePreferences'
 
 export function useVideoSize() {
+  const { preferences, loaded, setPreference } = usePreferences()
   const [size, setSizeState] = useState<VideoSize>(DEFAULT_VIDEO_SIZE)
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(VIDEO_SIZE_STORAGE_KEY)
-      if (isVideoSize(stored)) setSizeState(stored)
-    } catch {
-      // localStorage unavailable — keep the default.
-    }
-  }, [])
+    if (loaded && isVideoSize(preferences.videoSize)) setSizeState(preferences.videoSize)
+  }, [loaded, preferences.videoSize])
 
   const setSize = useCallback((next: VideoSize) => {
     setSizeState(next)
-    try {
-      localStorage.setItem(VIDEO_SIZE_STORAGE_KEY, next)
-    } catch {
-      // Setting just won't persist across reloads.
-    }
-  }, [])
+    setPreference('videoSize', next)
+  }, [setPreference])
 
   return { size, setSize }
 }

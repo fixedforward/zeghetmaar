@@ -2,18 +2,20 @@ import { useCallback, useEffect, useState } from 'react'
 import type { VocabularyPicture } from '../types'
 import { shuffleArray } from '../lib/shuffle'
 import { insertLater, randomRequeueGap } from '../lib/requeue'
+import { PICTURE_PRACTICE_SIZE_OPTIONS, fromStoredPracticeSize, toStoredPracticeSize } from '../lib/preferences'
 import { useCardCountdown } from './useCardCountdown'
+import { usePreferences } from './usePreferences'
 
 // Infinity practices every picture of the chosen topic(s).
 export const PICTURE_PRACTICE_SIZE = Infinity
-export const PICTURE_PRACTICE_SIZE_OPTIONS = [1, 3, 5, 10, Infinity]
-export const PICTURE_PRACTICE_SIZE_STORAGE_KEY = 'afbeeldingen-practice-size'
+export { PICTURE_PRACTICE_SIZE_OPTIONS }
 export const SECONDS_PER_PICTURE = 60
 // A picture I got wrong comes back after 2 or 3 other pictures.
 export const REQUEUE_GAP = { min: 2, max: 3 }
 
 // Describe each picture out loud against the clock, see its meaning, then mark it Fout or Goed.
 export function usePicturePractice(onPractice?: () => void) {
+  const { preferences, loaded, setPreference } = usePreferences()
   const [size, setSizeState] = useState(PICTURE_PRACTICE_SIZE)
   const [queue, setQueue] = useState<VocabularyPicture[]>([])
   const [index, setIndex] = useState(0)
@@ -26,23 +28,17 @@ export function usePicturePractice(onPractice?: () => void) {
   const current = active && !finished ? queue[index] : null
   const countdown = useCardCountdown(SECONDS_PER_PICTURE, !!current && !revealed)
 
+  const stored = preferences.picturePracticeSize
   useEffect(() => {
-    try {
-      const stored = Number(localStorage.getItem(PICTURE_PRACTICE_SIZE_STORAGE_KEY))
-      if (PICTURE_PRACTICE_SIZE_OPTIONS.includes(stored)) setSizeState(stored)
-    } catch {
-      // localStorage unavailable — keep the default.
-    }
-  }, [])
+    if (!loaded || stored === undefined) return
+    const fromServer = fromStoredPracticeSize(stored)
+    if (PICTURE_PRACTICE_SIZE_OPTIONS.includes(fromServer)) setSizeState(fromServer)
+  }, [loaded, stored])
 
   const setSize = useCallback((next: number) => {
     setSizeState(next)
-    try {
-      localStorage.setItem(PICTURE_PRACTICE_SIZE_STORAGE_KEY, String(next))
-    } catch {
-      // Setting just won't persist across reloads.
-    }
-  }, [])
+    setPreference('picturePracticeSize', toStoredPracticeSize(next))
+  }, [setPreference])
 
   useEffect(() => {
     if (countdown.expired) setRevealed(true)

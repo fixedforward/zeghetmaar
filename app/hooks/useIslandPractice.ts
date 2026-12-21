@@ -2,15 +2,17 @@ import { useState, useCallback, useEffect } from 'react'
 import type { LanguageIsland } from '../types'
 import { pickPracticeIslands } from '../lib/languageIslands'
 import { insertLater, randomRequeueGap } from '../lib/requeue'
+import { ISLAND_PRACTICE_SIZE_OPTIONS, fromStoredPracticeSize, toStoredPracticeSize } from '../lib/preferences'
 import { useCardCountdown } from './useCardCountdown'
+import { usePreferences } from './usePreferences'
 
 export const PRACTICE_SIZE = 10
 // Infinity practices every island that has options.
-export const PRACTICE_SIZE_OPTIONS = [5, 10, 20, 30, Infinity]
-export const PRACTICE_SIZE_STORAGE_KEY = 'taaleilanden-practice-size'
+export const PRACTICE_SIZE_OPTIONS = ISLAND_PRACTICE_SIZE_OPTIONS
 export const SECONDS_PER_CARD = 10
 
 export function useIslandPractice(onPractice?: () => void) {
+  const { preferences, loaded, setPreference } = usePreferences()
   const [size, setSizeState] = useState(PRACTICE_SIZE)
   const [queue, setQueue] = useState<LanguageIsland[]>([])
   const [index, setIndex] = useState(0)
@@ -25,23 +27,17 @@ export function useIslandPractice(onPractice?: () => void) {
   const current = active && !finished ? queue[index] : null
   const countdown = useCardCountdown(SECONDS_PER_CARD, !!current && !revealed)
 
+  const stored = preferences.islandPracticeSize
   useEffect(() => {
-    try {
-      const stored = Number(localStorage.getItem(PRACTICE_SIZE_STORAGE_KEY))
-      if (PRACTICE_SIZE_OPTIONS.includes(stored)) setSizeState(stored)
-    } catch {
-      // localStorage unavailable — keep the default.
-    }
-  }, [])
+    if (!loaded || stored === undefined) return
+    const fromServer = fromStoredPracticeSize(stored)
+    if (PRACTICE_SIZE_OPTIONS.includes(fromServer)) setSizeState(fromServer)
+  }, [loaded, stored])
 
   const setSize = useCallback((next: number) => {
     setSizeState(next)
-    try {
-      localStorage.setItem(PRACTICE_SIZE_STORAGE_KEY, String(next))
-    } catch {
-      // Setting just won't persist across reloads.
-    }
-  }, [])
+    setPreference('islandPracticeSize', toStoredPracticeSize(next))
+  }, [setPreference])
 
   useEffect(() => {
     if (countdown.expired) setRevealed(true)
