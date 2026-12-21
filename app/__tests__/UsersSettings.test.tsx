@@ -77,4 +77,58 @@ describe('UsersSettings', () => {
 
     expect(await screen.findByText('Dit e-mailadres heeft al toegang.')).toBeTruthy()
   })
+
+  it('shows "wachtwoord ingesteld" for a user with a password', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse({ users: [ADMIN, { ...ANN, hasPassword: true }] }))
+
+    render(<UsersSettings />)
+
+    await screen.findByText('ann@example.com')
+    expect(screen.getAllByText('wachtwoord ingesteld')).toHaveLength(1)
+  })
+
+  it('sets a password with PUT, shows the new list and closes the field', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse({ users: [ADMIN, ANN] }))
+      .mockReturnValueOnce(jsonResponse({ users: [ADMIN, { ...ANN, hasPassword: true }] }))
+    render(<UsersSettings />)
+    await screen.findByText('ann@example.com')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wachtwoord instellen' }))
+    fireEvent.change(screen.getByLabelText('Nieuw wachtwoord voor ann@example.com'), { target: { value: 'geheim-wachtwoord' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+
+    expect(await screen.findByText('wachtwoord ingesteld')).toBeTruthy()
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/users', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ id: 'u2', password: 'geheim-wachtwoord' }),
+    }))
+    await waitFor(() => expect(screen.queryByLabelText('Nieuw wachtwoord voor ann@example.com')).toBeNull())
+  })
+
+  it('closes the password field with Annuleren', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse({ users: [ADMIN, ANN] }))
+    render(<UsersSettings />)
+    await screen.findByText('ann@example.com')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wachtwoord instellen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }))
+
+    expect(screen.queryByLabelText('Nieuw wachtwoord voor ann@example.com')).toBeNull()
+  })
+
+  it('shows the error of a 400 and keeps the password field open', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse({ users: [ADMIN, ANN] }))
+      .mockReturnValueOnce(jsonResponse({ error: 'Het wachtwoord moet minstens 10 tekens hebben.' }, 400))
+    render(<UsersSettings />)
+    await screen.findByText('ann@example.com')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wachtwoord instellen' }))
+    fireEvent.change(screen.getByLabelText('Nieuw wachtwoord voor ann@example.com'), { target: { value: 'kort' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+
+    expect(await screen.findByText('Het wachtwoord moet minstens 10 tekens hebben.')).toBeTruthy()
+    expect(screen.getByLabelText('Nieuw wachtwoord voor ann@example.com')).toBeTruthy()
+  })
 })

@@ -223,6 +223,7 @@ export default function HomeClient() {
         setTheme={setTheme}
         session={session}
         isAdmin={isAdmin}
+        hasPassword={false}
         onSignIn={() => signIn('google')}
         onSignOut={() => signOut()}
         tabSettings={tabSettings}

@@ -5,8 +5,11 @@ import { TAB_GROUPS } from '../config/tabs'
 
 vi.mock('../components/BedrockSettings', () => ({ BedrockSettings: () => <p>Amazon Bedrock</p> }))
 vi.mock('../components/UsersSettings', () => ({ UsersSettings: () => <p>Gebruikers</p> }))
+vi.mock('../components/PasswordSettings', () => ({
+  PasswordSettings: ({ hasPassword }: { hasPassword: boolean }) => <p>{hasPassword ? 'Wachtwoord wijzigen' : 'Wachtwoord instellen'}</p>,
+}))
 
-function renderModal(options: { session?: { user: { name: string } } | null; isAdmin?: boolean } = {}) {
+function renderModal(options: { session?: { user: { name: string } } | null; isAdmin?: boolean; hasPassword?: boolean } = {}) {
   const tabSettings = { groups: TAB_GROUPS, visibleGroups: TAB_GROUPS, hidden: new Set(['vertaler'] as const), moveUp: vi.fn(), moveDown: vi.fn(), toggleHidden: vi.fn() }
   render(
     <SettingsModal
@@ -19,6 +22,7 @@ function renderModal(options: { session?: { user: { name: string } } | null; isA
       setTheme={vi.fn()}
       session={options.session ?? null}
       isAdmin={options.isAdmin ?? false}
+      hasPassword={options.hasPassword ?? false}
       onSignIn={vi.fn()}
       onSignOut={vi.fn()}
       tabSettings={tabSettings}
@@ -74,5 +78,21 @@ describe('SettingsModal', () => {
     expect(screen.queryByText('Gebruikers')).toBeNull()
     expect(screen.queryByText('Amazon Bedrock')).toBeNull()
     expect(screen.queryByText('Database')).toBeNull()
+  })
+
+  it('shows the password section to a logged-in user, with the heading for their state', () => {
+    renderModal({ session: { user: { name: 'Ann' } }, hasPassword: false })
+    expect(screen.getByText('Wachtwoord instellen')).toBeTruthy()
+  })
+
+  it('passes hasPassword on to the password section', () => {
+    renderModal({ session: { user: { name: 'Ann' } }, hasPassword: true })
+    expect(screen.getByText('Wachtwoord wijzigen')).toBeTruthy()
+  })
+
+  it('hides the password section without a session', () => {
+    renderModal({ session: null, hasPassword: true })
+    expect(screen.queryByText('Wachtwoord wijzigen')).toBeNull()
+    expect(screen.queryByText('Wachtwoord instellen')).toBeNull()
   })
 })

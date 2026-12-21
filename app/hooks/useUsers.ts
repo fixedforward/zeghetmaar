@@ -40,5 +40,11 @@ export function useUsers() {
   const addAsync = (email: string) => sendAsync('POST', { email }, 'Toevoegen mislukt.')
   const setDisabledAsync = (id: string, disabled: boolean) => sendAsync('PUT', { id, disabled }, 'Opslaan mislukt.')
 
-  return { users, loading, error, addAsync, setDisabledAsync, loadAsync }
+  const setPasswordAsync = (id: string, password: string): Promise<boolean> => {
+    void id
+    void password
+    throw new Error('Not implemented')
+  }
+
+  return { users, loading, error, addAsync, setDisabledAsync, setPasswordAsync, loadAsync }
 }

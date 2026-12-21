@@ -21,6 +21,7 @@ type Props = ReturnType<typeof useSettingsModal> & {
   setTheme: (theme: ThemeChoice) => void
   session: SessionLike | null
   isAdmin: boolean
+  hasPassword: boolean
   onSignIn: () => void
   onSignOut: () => void
   tabSettings: ReturnType<typeof useTabSettings>
