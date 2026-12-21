@@ -422,6 +422,37 @@ describe.each(stores)('%s store', (_name, createEmptyStoresAsync) => {
     })
   })
 
+  describe('ai usage', () => {
+    it('allows calls up to the limit and refuses the next one', async () => {
+      for (let call = 1; call <= 50; call++) {
+        expect(await store.aiUsage.tryUseAsync('2026-12-16', 50), `call ${call}`).toBe(true)
+      }
+
+      expect(await store.aiUsage.tryUseAsync('2026-12-16', 50)).toBe(false)
+      expect(await store.aiUsage.tryUseAsync('2026-12-16', 50)).toBe(false)
+    })
+
+    it('counts per user', async () => {
+      expect(await store.aiUsage.tryUseAsync('2026-12-16', 1)).toBe(true)
+      expect(await store.aiUsage.tryUseAsync('2026-12-16', 1)).toBe(false)
+
+      expect(await otherUserStore.aiUsage.tryUseAsync('2026-12-16', 1)).toBe(true)
+    })
+
+    it('starts a new date at 0', async () => {
+      expect(await store.aiUsage.tryUseAsync('2026-12-16', 1)).toBe(true)
+      expect(await store.aiUsage.tryUseAsync('2026-12-16', 1)).toBe(false)
+
+      expect(await store.aiUsage.tryUseAsync('2026-12-17', 1)).toBe(true)
+    })
+
+    it('lets exactly the limit through when calls come at the same time', async () => {
+      const results = await Promise.all(Array.from({ length: 5 }, () => store.aiUsage.tryUseAsync('2026-12-16', 3)))
+
+      expect(results.filter(Boolean)).toHaveLength(3)
+    })
+  })
+
   describe('settings', () => {
     it('has no Bedrock settings until they are saved, keeps the last saved ones, and clears them', async () => {
       expect(await store.settings.getBedrockAsync()).toBeNull()

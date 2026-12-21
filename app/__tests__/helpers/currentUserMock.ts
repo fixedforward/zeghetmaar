@@ -15,7 +15,12 @@ export const TEST_USER: AppUser = {
   createdAt: '2024-01-01T00:00:00.000Z',
 }
 
-export const loggedInAs = (user: AppUser = TEST_USER, store: PartialUserStore = {}): CurrentUser => ({
+const UNLIMITED_AI_USAGE = { tryUseAsync: async () => true }
+
+export const loggedInAs = (
+  user: AppUser = TEST_USER,
+  store: PartialUserStore = { aiUsage: UNLIMITED_AI_USAGE },
+): CurrentUser => ({
   user,
   store: store as UserStore,
 })

@@ -125,6 +125,11 @@ export interface UsersStore {
   ensureAdminAsync(email: string): Promise<AppUser>
 }
 
+export interface AiUsageStore {
+  // True and counts one call when the day is under the limit, else false.
+  tryUseAsync(date: string, limit: number): Promise<boolean>
+}
+
 export interface UserStore {
   phrases: PhraseStore
   practiceLog: PracticeLogStore
@@ -139,6 +144,7 @@ export interface UserStore {
   // Newest first; separate from the notes.
   grammarTopics: ListStore<GrammarTopic, NoteUpdate, [title: string, text: string]>
   hardToHear: HardToHearStore
+  aiUsage: AiUsageStore
 }
 
 export interface GlobalStore {

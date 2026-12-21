@@ -438,6 +438,11 @@ export function createMongoStore(getDbAsync: GetDbAsync, userId: string): UserSt
       scopeAsync, COLLECTIONS.grammarTopics, NEWEST_FIRST, newTitleTextItem, withUpdatedAt,
     ),
     hardToHear: createHardToHearStore(scopeAsync),
+    aiUsage: {
+      tryUseAsync: async () => {
+        throw new Error('Not implemented')
+      },
+    },
   }
 }
 

@@ -44,6 +44,7 @@ vi.mock('@/app/lib/bedrockChat', () => ({ bedrockChatAsync: bedrockChatMock, cre
 
 import { GET as listTopics, POST as addPicture } from '../api/vocabulary/route'
 import { POST as describePicture } from '../api/vocabulary/describe/route'
+import { AI_DAILY_LIMIT, AI_LIMIT_REACHED } from '../lib/aiUsage'
 import { GET as getImage, DELETE as deleteImage, PUT as putImageText } from '../api/vocabulary/image/[id]/route'
 import { GET as getText } from '../api/vocabulary/text/[id]/route'
 import { GET as getFolder } from '../api/vocabulary/folder/route'
@@ -414,5 +415,47 @@ describe('POST /api/vocabulary/describe', () => {
     bedrockChatMock.mockRejectedValue(new Error('throttled'))
 
     expect((await postForm(describePicture, {})).status).toBe(502)
+  })
+})
+
+describe('POST /api/vocabulary/describe AI limit', () => {
+  beforeEach(() => {
+    bedrockConfigMock.mockResolvedValue({ bedrock: { apiKey: 'k', region: 'eu-west-1' }, source: 'config' })
+    bedrockChatMock.mockResolvedValue('naam: kom\nde kom – the bowl')
+  })
+
+  it('lets 50 calls through a day and answers 429 on the 51st without calling Bedrock', async () => {
+    let used = 0
+    const tryUseAsync = vi.fn(async (_date: string, limit: number) => used < limit && ++used > 0)
+    requireUserMock.mockImplementation(async () => loggedInAs(TEST_USER, { aiUsage: { tryUseAsync } }))
+
+    for (let call = 1; call <= AI_DAILY_LIMIT; call++) {
+      expect((await postForm(describePicture, {})).status, `call ${call}`).toBe(200)
+    }
+    bedrockChatMock.mockClear()
+    const res = await postForm(describePicture, {})
+
+    expect(res.status).toBe(429)
+    expect(await res.json()).toEqual({ error: AI_LIMIT_REACHED })
+    expect(bedrockChatMock).not.toHaveBeenCalled()
+    expect(tryUseAsync).toHaveBeenLastCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), AI_DAILY_LIMIT)
+  })
+
+  it('never limits the admin and does not count the admin', async () => {
+    const tryUseAsync = vi.fn().mockResolvedValue(false)
+    requireUserMock.mockImplementation(async () => loggedInAs({ ...TEST_USER, isAdmin: true }, { aiUsage: { tryUseAsync } }))
+
+    expect((await postForm(describePicture, {})).status).toBe(200)
+
+    expect(tryUseAsync).not.toHaveBeenCalled()
+  })
+
+  it('does not count a request without a picture', async () => {
+    const tryUseAsync = vi.fn().mockResolvedValue(true)
+    requireUserMock.mockImplementation(async () => loggedInAs(TEST_USER, { aiUsage: { tryUseAsync } }))
+
+    expect((await postForm(describePicture, {}, null)).status).toBe(400)
+
+    expect(tryUseAsync).not.toHaveBeenCalled()
   })
 })

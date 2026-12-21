@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
+import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
 const { config, createMock, getBedrockMock, requireUserMock } = vi.hoisted(() => ({
   config: { aiProviders: {} as { bedrock?: { apiKey: string; region: string } } },
@@ -20,6 +20,7 @@ vi.mock('@anthropic-ai/bedrock-sdk', () => ({
 import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk'
 import { POST } from '../api/chat/route'
 import { DEFAULT_MODEL } from '../config/models'
+import { AI_DAILY_LIMIT, AI_LIMIT_REACHED } from '../lib/aiUsage'
 
 function chatRequest(body: Record<string, unknown>): NextRequest {
   return new NextRequest('http://localhost/api/chat', { method: 'POST', body: JSON.stringify(body) })
@@ -103,5 +104,48 @@ describe('POST /api/chat', () => {
     const res = await POST(chatRequest({ prompt: 'Vertaal' }))
 
     expect(res.status).toBe(502)
+  })
+})
+
+describe('POST /api/chat AI limit', () => {
+  function countingStore() {
+    let used = 0
+    const tryUseAsync = vi.fn(async (_date: string, limit: number) => used < limit && ++used > 0)
+    return { tryUseAsync, store: { aiUsage: { tryUseAsync } } }
+  }
+
+  it('lets 50 calls through a day and answers 429 on the 51st without calling Bedrock', async () => {
+    const { tryUseAsync, store } = countingStore()
+    requireUserMock.mockImplementation(async () => loggedInAs(TEST_USER, store))
+
+    for (let call = 1; call <= AI_DAILY_LIMIT; call++) {
+      expect((await POST(chatRequest({ prompt: 'Vertaal', text: 'Bye' }))).status, `call ${call}`).toBe(200)
+    }
+    createMock.mockClear()
+    const res = await POST(chatRequest({ prompt: 'Vertaal', text: 'Bye' }))
+
+    expect(res.status).toBe(429)
+    expect(await res.json()).toEqual({ error: AI_LIMIT_REACHED })
+    expect(createMock).not.toHaveBeenCalled()
+    expect(tryUseAsync).toHaveBeenLastCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), AI_DAILY_LIMIT)
+  })
+
+  it('never limits the admin and does not count the admin', async () => {
+    const tryUseAsync = vi.fn().mockResolvedValue(false)
+    requireUserMock.mockImplementation(async () => loggedInAs({ ...TEST_USER, isAdmin: true }, { aiUsage: { tryUseAsync } }))
+
+    const res = await POST(chatRequest({ prompt: 'Vertaal', text: 'Bye' }))
+
+    expect(res.status).toBe(200)
+    expect(tryUseAsync).not.toHaveBeenCalled()
+  })
+
+  it('does not count a request that is refused before the AI call', async () => {
+    const tryUseAsync = vi.fn().mockResolvedValue(true)
+    requireUserMock.mockImplementation(async () => loggedInAs(TEST_USER, { aiUsage: { tryUseAsync } }))
+
+    expect((await POST(chatRequest({ text: 'Bye' }))).status).toBe(400)
+
+    expect(tryUseAsync).not.toHaveBeenCalled()
   })
 })
