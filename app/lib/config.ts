@@ -28,7 +28,6 @@ export interface AppConfig {
     nextAuthSecret: string
     oauth2Providers: {
       google: {
-        enabled: boolean
         clientId: string
         clientSecret: string
         allowedEmails: string[]

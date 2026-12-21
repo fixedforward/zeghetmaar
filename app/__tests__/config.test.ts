@@ -10,7 +10,7 @@ const validConfig = vi.hoisted(() => ({
   auth: {
     nextAuthSecret: 'secret',
     oauth2Providers: {
-      google: { enabled: true, clientId: 'id', clientSecret: 'secret', allowedEmails: ['me@example.com'] },
+      google: { clientId: 'id', clientSecret: 'secret', allowedEmails: ['me@example.com'] },
     },
   },
 }))

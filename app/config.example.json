@@ -38,7 +38,6 @@
     "nextAuthSecret": "<long-random-string>",
     "oauth2Providers": {
       "google": {
-        "enabled": true,
         "clientId": "....apps.googleusercontent.com",
         "clientSecret": "GOCSPX-...",
         "allowedEmails": ["you@example.com"]

@@ -6,6 +6,7 @@
     "dev": "tsx scripts/startup.ts dev",
     "build": "next build",
     "start": "tsx scripts/startup.ts start",
+    "cleanup:old-data": "tsx scripts/cleanupOldData.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
