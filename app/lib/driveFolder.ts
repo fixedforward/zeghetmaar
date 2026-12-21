@@ -8,6 +8,10 @@ export function isDriveId(value: string): boolean {
   return /^[A-Za-z0-9_-]+$/.test(value)
 }
 
+export async function isInsideFolderAsync(fileId: string, rootFolderId: string): Promise<boolean> {
+  throw new Error('Not implemented')
+}
+
 export async function listDriveFolderFilesAsync(folderId: string): Promise<DriveFile[]> {
   const res = await getDriveClient().files.list({
     q: `'${folderId}' in parents and trashed = false`,

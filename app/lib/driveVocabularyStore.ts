@@ -84,19 +84,8 @@ async function findPictureAsync(rootFolderId: string, pictureId: string): Promis
 }
 
 // Moves a picture and its .txt into the Afvalbak; false when it isn't a picture in the vocabulary folder.
-export async function movePictureToBinAsync(rootFolderId: string, pictureId: string): Promise<boolean> {
-  const found = await findPictureAsync(rootFolderId, pictureId)
-  if (!found) return false
-
-  const { folders, folder, picture } = found
-  const rootFiles = folders.find(f => f.id === rootFolderId)!.files
-  const binId = await getOrCreateBinFolderAsync(rootFolderId, rootFiles)
-  const fileIds = [picture.id, picture.textFileId].filter((id): id is string => !!id)
-  const drive = getDriveClient()
-  await Promise.all(fileIds.map(fileId =>
-    drive.files.update({ fileId, addParents: binId, removeParents: folder.id, fields: 'id', supportsAllDrives: true })
-  ))
-  return true
+export async function movePictureToBinAsync(rootFolderId: string, binFolderId: string, pictureId: string): Promise<boolean> {
+  throw new Error('Not implemented')
 }
 
 // Writes the picture's meaning into its .txt as me, making `<name>.txt` next to it when it has none yet.

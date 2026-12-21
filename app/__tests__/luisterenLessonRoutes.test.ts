@@ -1,18 +1,27 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Readable } from 'stream'
-import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
-const { requireUserMock, filesListMock, filesGetMock, config } = vi.hoisted(() => ({
+const { requireUserMock, requireFoldersMock, isInsideMock, filesListMock, filesGetMock } = vi.hoisted(() => ({
   requireUserMock: vi.fn(),
+  requireFoldersMock: vi.fn(),
+  isInsideMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
-  config: { database: {} as { googleListeningFolder?: { folderId: string } } },
 }))
 
 vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
-vi.mock('@/app/lib/config', () => ({ config }))
+vi.mock('@/app/lib/userFolders', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/app/lib/userFolders')>()),
+  requireUserFoldersAsync: requireFoldersMock,
+}))
+vi.mock('@/app/lib/driveFolder', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/app/lib/driveFolder')>()),
+  isInsideFolderAsync: isInsideMock,
+}))
+vi.mock('@/app/lib/config', () => ({ config: { database: {} } }))
 vi.mock('@/app/lib/store', () => ({ store: {} }))
 vi.mock('@/app/lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock } }),
@@ -21,6 +30,16 @@ vi.mock('@/app/lib/driveClient', () => ({
 import { GET as getMedia } from '../api/luisteren/media/[id]/route'
 import { GET as getLesson } from '../api/luisteren/lessons/[folderId]/route'
 import { GET as getTree } from '../api/luisteren/tree/route'
+
+const FOLDERS = { root: 'root-a', listening: 'listen-a', vocabulary: 'vocab-a', bin: 'bin-a' }
+
+const notConnected = () => ({ response: NextResponse.json({ error: 'Drive is niet gekoppeld. Vraag de beheerder om Drive te koppelen.' }, { status: 503 }) })
+
+const mockUserFolders = () => {
+  requireUserMock.mockImplementation(async () => loggedInAs())
+  requireFoldersMock.mockResolvedValue({ folders: FOLDERS })
+  isInsideMock.mockResolvedValue(true)
+}
 
 const mediaRequest = (id: string, range?: string) =>
   getMedia(
@@ -37,7 +56,7 @@ const lessonRequest = (folderId: string, fileId?: string) =>
 describe('GET /api/luisteren/media/[id]', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    requireUserMock.mockImplementation(async () => loggedInAs())
+    mockUserFolders()
   })
 
   it('requires login', async () => {
@@ -62,6 +81,30 @@ describe('GET /api/luisteren/media/[id]', () => {
     const res = await mediaRequest('bad id!')
 
     expect(res.status).toBe(400)
+  })
+
+  it('only streams a file inside the Luisteren folder of the logged-in user', async () => {
+    filesGetMock.mockResolvedValue({ status: 200, headers: { 'content-type': 'video/mp4' }, data: Readable.from([Buffer.from('abcd')]) })
+
+    expect((await mediaRequest('v1')).status).toBe(200)
+
+    expect(requireFoldersMock).toHaveBeenCalledWith(TEST_USER)
+    expect(isInsideMock).toHaveBeenCalledWith('v1', 'listen-a')
+  })
+
+  it('answers 404 without asking Drive for the file of another user', async () => {
+    isInsideMock.mockResolvedValue(false)
+
+    expect((await mediaRequest('v1')).status).toBe(404)
+    expect(filesGetMock).not.toHaveBeenCalled()
+  })
+
+  it('returns the folders response as it is, without asking Drive', async () => {
+    requireFoldersMock.mockResolvedValue(notConnected())
+
+    expect((await mediaRequest('v1')).status).toBe(503)
+    expect(isInsideMock).not.toHaveBeenCalled()
+    expect(filesGetMock).not.toHaveBeenCalled()
   })
 
   it('streams the requested byte range from Drive as 206 Partial Content', async () => {
@@ -109,7 +152,7 @@ describe('GET /api/luisteren/media/[id]', () => {
 describe('GET /api/luisteren/lessons/[folderId]', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    requireUserMock.mockImplementation(async () => loggedInAs())
+    mockUserFolders()
   })
 
   it('requires login', async () => {
@@ -166,6 +209,30 @@ describe('GET /api/luisteren/lessons/[folderId]', () => {
     expect(await res.json()).toMatchObject({ subtitleFileName: 'Les 14.srt', subtitleFileId: null, cues: [] })
   })
 
+  it('only reads a folder inside the Luisteren folder of the logged-in user', async () => {
+    filesListMock.mockResolvedValue({ data: { files: [{ id: 'v1', name: 'Les 14.mp4', mimeType: 'video/mp4' }] } })
+
+    expect((await lessonRequest('f1', 'v1')).status).toBe(200)
+
+    expect(requireFoldersMock).toHaveBeenCalledWith(TEST_USER)
+    expect(isInsideMock).toHaveBeenCalledWith('f1', 'listen-a')
+  })
+
+  it('answers 404 without listing the folder of another user', async () => {
+    isInsideMock.mockResolvedValue(false)
+
+    expect((await lessonRequest('f1', 'v1')).status).toBe(404)
+    expect(filesListMock).not.toHaveBeenCalled()
+  })
+
+  it('returns the folders response as it is, without asking Drive', async () => {
+    requireFoldersMock.mockResolvedValue(notConnected())
+
+    expect((await lessonRequest('f1', 'v1')).status).toBe(503)
+    expect(isInsideMock).not.toHaveBeenCalled()
+    expect(filesListMock).not.toHaveBeenCalled()
+  })
+
   it('returns 404 when the file is not in the folder', async () => {
     filesListMock.mockResolvedValue({ data: { files: [{ id: 'v1', name: 'Les 14.mp4', mimeType: 'video/mp4' }] } })
 
@@ -176,8 +243,7 @@ describe('GET /api/luisteren/lessons/[folderId]', () => {
 describe('GET /api/luisteren/tree', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    requireUserMock.mockImplementation(async () => loggedInAs())
-    config.database = { googleListeningFolder: { folderId: 'root1' } }
+    mockUserFolders()
   })
 
   it('requires login', async () => {
@@ -194,14 +260,19 @@ describe('GET /api/luisteren/tree', () => {
     expect(filesListMock).not.toHaveBeenCalled()
   })
 
-  it('says so when no listening folder is configured', async () => {
-    config.database = {}
+  it('returns the folders response as it is (not connected, users folder not set), without asking Drive', async () => {
+    requireFoldersMock.mockResolvedValue(notConnected())
+    expect((await getTree()).status).toBe(503)
 
+    requireFoldersMock.mockResolvedValue({ response: NextResponse.json({ error: 'niet ingesteld' }, { status: 501 }) })
     expect((await getTree()).status).toBe(501)
+
+    expect(requireFoldersMock).toHaveBeenCalledWith(TEST_USER)
+    expect(filesListMock).not.toHaveBeenCalled()
   })
 
-  it('returns the tree of the configured folder', async () => {
-    filesListMock.mockImplementation(({ q }: { q: string }) => Promise.resolve({ data: { files: q.startsWith("'root1'")
+  it('returns the tree of the Luisteren folder of the logged-in user', async () => {
+    filesListMock.mockImplementation(({ q }: { q: string }) => Promise.resolve({ data: { files: q.startsWith("'listen-a'")
       ? [{ id: 'f1', name: 'Les 14', mimeType: 'application/vnd.google-apps.folder' }]
       : [{ id: 'v1', name: 'Les 14.mp4', mimeType: 'video/mp4' }] } }))
 
@@ -209,7 +280,7 @@ describe('GET /api/luisteren/tree', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
-      id: 'root1', name: '', files: [],
+      id: 'listen-a', name: '', files: [],
       folders: [{ id: 'f1', name: 'Les 14', folders: [], files: [{ id: 'v1', name: 'Les 14.mp4', hasSubtitles: false }] }],
     })
   })

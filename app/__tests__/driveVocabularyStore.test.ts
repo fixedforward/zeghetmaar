@@ -107,31 +107,29 @@ describe('readVocabularyTextAsync', () => {
 })
 
 describe('movePictureToBinAsync', () => {
-  it('moves the picture and its .txt from its topic folder into the Afvalbak', async () => {
+  it('moves the picture and its .txt from its topic folder into the given bin folder', async () => {
     mockFolders({
-      root: [file('f1', 'Keuken', FOLDER), file('bin', 'Afvalbak', FOLDER)],
+      root: [file('f1', 'Keuken', FOLDER)],
       f1: [file('p1', 'pan.jpg'), file('t1', 'pan.txt', 'text/plain'), file('p2', 'kom.jpg')],
     })
 
-    expect(await movePictureToBinAsync('root', 'p1')).toBe(true)
+    expect(await movePictureToBinAsync('root', 'bin-a', 'p1')).toBe(true)
 
     expect(filesCreateMock).not.toHaveBeenCalled()
     expect(filesUpdateMock).toHaveBeenCalledTimes(2)
-    expect(filesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'p1', addParents: 'bin', removeParents: 'f1' }))
-    expect(filesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 't1', addParents: 'bin', removeParents: 'f1' }))
+    expect(filesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'p1', addParents: 'bin-a', removeParents: 'f1' }))
+    expect(filesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 't1', addParents: 'bin-a', removeParents: 'f1' }))
   })
 
-  it('makes the Afvalbak in the root first when it is missing', async () => {
+  it('moves a loose picture from the root and never makes a folder', async () => {
     mockFolders({ root: [file('p9', 'los.jpg')] })
-    filesCreateMock.mockResolvedValue({ data: { id: 'newBin' } })
 
-    expect(await movePictureToBinAsync('root', 'p9')).toBe(true)
+    expect(await movePictureToBinAsync('root', 'bin-a', 'p9')).toBe(true)
 
-    expect(filesCreateMock).toHaveBeenCalledWith(expect.objectContaining({
-      requestBody: { name: 'Afvalbak', mimeType: FOLDER, parents: ['root'] },
-    }))
+    expect(filesCreateMock).not.toHaveBeenCalled()
+    expect(userFilesCreateMock).not.toHaveBeenCalled()
     expect(filesUpdateMock).toHaveBeenCalledOnce()
-    expect(filesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'p9', addParents: 'newBin', removeParents: 'root' }))
+    expect(filesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'p9', addParents: 'bin-a', removeParents: 'root' }))
   })
 
   it('moves nothing when the id is not a picture in the folder', async () => {
@@ -141,9 +139,9 @@ describe('movePictureToBinAsync', () => {
       bin: [file('p0', 'weg.jpg')],
     })
 
-    expect(await movePictureToBinAsync('root', 't1')).toBe(false)
-    expect(await movePictureToBinAsync('root', 'p0')).toBe(false)
-    expect(await movePictureToBinAsync('root', 'elders')).toBe(false)
+    expect(await movePictureToBinAsync('root', 'bin-a', 't1')).toBe(false)
+    expect(await movePictureToBinAsync('root', 'bin-a', 'p0')).toBe(false)
+    expect(await movePictureToBinAsync('root', 'bin-a', 'elders')).toBe(false)
 
     expect(filesUpdateMock).not.toHaveBeenCalled()
     expect(filesCreateMock).not.toHaveBeenCalled()

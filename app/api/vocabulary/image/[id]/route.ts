@@ -49,7 +49,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!folderId) return NextResponse.json({ error: VOCABULARY_FOLDER_NOT_SET }, { status: 501 })
 
   try {
-    if (!(await movePictureToBinAsync(folderId, id))) {
+    if (!(await movePictureToBinAsync(folderId, folderId, id))) {
       return NextResponse.json({ error: 'Afbeelding niet gevonden in de afbeeldingenmap.' }, { status: 404 })
     }
     return NextResponse.json({ ok: true })
