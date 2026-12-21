@@ -16,10 +16,10 @@ vi.mock('../lib/driveClient', () => ({
   },
 }))
 vi.mock('../lib/store', () => ({ store: {} }))
-vi.mock('../lib/config', () => ({ config: { database: { googleVocabularyFolder: { folderId: 'root' } } } }))
+vi.mock('../lib/config', () => ({ config: { database: {} } }))
 
 import {
-  addVocabularyPictureAsync, getVocabularyFolderId, getVocabularyTopicsAsync, movePictureToBinAsync, readVocabularyTextAsync, saveVocabularyTextAsync,
+  addVocabularyPictureAsync, getVocabularyTopicsAsync, movePictureToBinAsync, readVocabularyTextAsync, saveVocabularyTextAsync,
   toVocabularyTopic, VocabularyNameTakenError,
 } from '../lib/driveVocabularyStore'
 
@@ -82,10 +82,6 @@ describe('getVocabularyTopicsAsync', () => {
 
     expect(topics.map(t => t.name)).toEqual(['Keuken'])
     expect(filesListMock).not.toHaveBeenCalledWith(expect.objectContaining({ q: expect.stringContaining("'bin'") }))
-  })
-
-  it('reads the folder id from the config', () => {
-    expect(getVocabularyFolderId()).toBe('root')
   })
 })
 

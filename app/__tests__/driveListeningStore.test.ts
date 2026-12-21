@@ -7,10 +7,10 @@ vi.mock('../lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock } }),
 }))
 
-vi.mock('../lib/config', () => ({ config: { database: { googleListeningFolder: { folderId: 'root1' } } } }))
+vi.mock('../lib/config', () => ({ config: { database: {} } }))
 
 import {
-  getListeningLessonAsync, getListeningTreeAsync, getListeningRootFolderId, getDriveMediaAsync,
+  getListeningLessonAsync, getListeningTreeAsync, getDriveMediaAsync,
   isMediaMimeType, isPlayableFileName, subtitleFileName, matchHardToHearVideos, getHardToHearVideosAsync,
 } from '../lib/driveListeningStore'
 
@@ -45,10 +45,6 @@ describe('file name helpers', () => {
 
   it('expects the .srt to have the same name as the media file', () => {
     expect(subtitleFileName('Les 14 (deel 2).mp4')).toBe('Les 14 (deel 2).srt')
-  })
-
-  it('reads the configured root folder', () => {
-    expect(getListeningRootFolderId()).toBe('root1')
   })
 })
 

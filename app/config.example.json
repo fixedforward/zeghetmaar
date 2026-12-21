@@ -25,12 +25,8 @@
       "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/...%40....iam.gserviceaccount.com",
       "universe_domain": "googleapis.com"
     },
-    "googleListeningFolder": {
-      "_comment": "optional — enables the Luisteren tab's Drive tree; folder (with optional subfolders) holding .mp3/.mp4 files, each with a .srt of the same name next to it, readable by the service account above",
-      "folderId": "<drive-folder-id>"
-    },
-    "googleVocabularyFolder": {
-      "_comment": "optional — enables the Afbeeldingen tab; one subfolder per topic, each picture with an optional .txt of the same name holding its meaning, readable by the service account above",
+    "googleUsersFolder": {
+      "_comment": "the hand-made NL folder, shared with the service account above as Editor (not by link); each user gets NL/<email>/Luisteren, Afbeeldingen and Afvalbak in it",
       "folderId": "<drive-folder-id>"
     }
   },

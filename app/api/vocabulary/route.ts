@@ -1,25 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
 import {
-  addVocabularyPictureAsync, BIN_FOLDER_NAME, getVocabularyFolderId, getVocabularyTopicsAsync, VOCABULARY_FOLDER_NOT_SET,
-  VocabularyNameTakenError,
+  addVocabularyPictureAsync, BIN_FOLDER_NAME, getVocabularyTopicsAsync, VocabularyNameTakenError,
 } from '@/app/lib/driveVocabularyStore'
 import { DRIVE_NOT_CONNECTED } from '@/app/lib/driveBucket'
 import { isInvalidGrantError } from '@/app/lib/googleDriveAuth'
 import { isValidPictureName, readUploadedPictureAsync } from '@/app/lib/pictureUpload'
 import { store } from '@/app/lib/store'
+import { requireUserFoldersAsync } from '@/app/lib/userFolders'
 
 export async function GET() {
   const current = await requireUserAsync()
   if (current.response) return current.response
 
-  const folderId = getVocabularyFolderId()
-  if (!folderId) {
-    return NextResponse.json({ error: VOCABULARY_FOLDER_NOT_SET }, { status: 501 })
-  }
+  const userFolders = await requireUserFoldersAsync(current.user)
+  if ('response' in userFolders) return userFolders.response
+  const { folders } = userFolders
 
   try {
-    return NextResponse.json(await getVocabularyTopicsAsync(folderId))
+    return NextResponse.json(await getVocabularyTopicsAsync(folders.vocabulary))
   } catch (err) {
     console.error('[/api/vocabulary] Failed to list the vocabulary folder:', err)
     return NextResponse.json({ error: 'Kon de afbeeldingenmap niet laden.' }, { status: 500 })
@@ -31,8 +30,9 @@ export async function POST(req: NextRequest) {
   const current = await requireUserAsync()
   if (current.response) return current.response
 
-  const folderId = getVocabularyFolderId()
-  if (!folderId) return NextResponse.json({ error: VOCABULARY_FOLDER_NOT_SET }, { status: 501 })
+  const userFolders = await requireUserFoldersAsync(current.user)
+  if ('response' in userFolders) return userFolders.response
+  const { folders } = userFolders
 
   let form: FormData
   try {
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
   if (!bucket) return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
 
   try {
-    await addVocabularyPictureAsync(folderId, bucket.refreshToken, { topic, name, text, ...picture })
+    await addVocabularyPictureAsync(folders.vocabulary, bucket.refreshToken, { topic, name, text, ...picture })
     return NextResponse.json({ ok: true })
   } catch (err) {
     if (err instanceof VocabularyNameTakenError) return NextResponse.json({ error: err.message }, { status: 409 })

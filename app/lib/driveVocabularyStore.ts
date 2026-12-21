@@ -1,5 +1,4 @@
 import { Readable } from 'stream'
-import { config } from './config'
 import { getDriveClient, getUserDriveClient } from './driveClient'
 import { FOLDER_MIME, listDriveFolderFilesAsync, readDriveTextFileAsync, type DriveFile } from './driveFolder'
 import { baseName } from './fileName'
@@ -9,16 +8,10 @@ import type { VocabularyPicture, VocabularyTopic } from '../types'
 // Pictures straight in the root folder, not in a topic folder.
 export const LOOSE_PICTURES_TOPIC = 'Overig'
 
-// Deleted pictures go to this folder in the root: the service account may move my files, but not trash them.
+// Never a topic: an older vocabulary folder may still hold its own Afvalbak.
 export const BIN_FOLDER_NAME = 'Afvalbak'
 
-export const VOCABULARY_FOLDER_NOT_SET = 'De afbeeldingenmap is niet ingesteld (database.googleVocabularyFolder).'
-
 type NamedDriveFile = DriveFile & { id: string; name: string }
-
-export function getVocabularyFolderId(): string | undefined {
-  return config.database.googleVocabularyFolder?.folderId || undefined
-}
 
 export function isImageMimeType(mimeType: string | null | undefined): boolean {
   return !!mimeType && mimeType.startsWith('image/')
@@ -60,17 +53,6 @@ export async function getVocabularyTopicsAsync(rootFolderId: string): Promise<Vo
   return folders.map(f => toVocabularyTopic(f.topic, f.files)).filter(t => t.pictures.length > 0)
 }
 
-async function getOrCreateBinFolderAsync(rootFolderId: string, rootFiles: DriveFile[]): Promise<string> {
-  const existing = rootFiles.find(f => isNamedFolder(f) && f.name === BIN_FOLDER_NAME)
-  if (existing?.id) return existing.id
-  const res = await getDriveClient().files.create({
-    requestBody: { name: BIN_FOLDER_NAME, mimeType: FOLDER_MIME, parents: [rootFolderId] },
-    fields: 'id',
-    supportsAllDrives: true,
-  })
-  return res.data.id!
-}
-
 type FoundPicture = { folders: VocabularyFolder[]; folder: VocabularyFolder; picture: VocabularyPicture }
 
 // Null when the id isn't a picture in the vocabulary folder, so the routes can't touch other Drive files.
@@ -83,9 +65,18 @@ async function findPictureAsync(rootFolderId: string, pictureId: string): Promis
   return null
 }
 
-// Moves a picture and its .txt into the Afvalbak; false when it isn't a picture in the vocabulary folder.
+// Moves a picture and its .txt into the user's Afvalbak; false when it isn't a picture in the vocabulary folder.
 export async function movePictureToBinAsync(rootFolderId: string, binFolderId: string, pictureId: string): Promise<boolean> {
-  throw new Error('Not implemented')
+  const found = await findPictureAsync(rootFolderId, pictureId)
+  if (!found) return false
+
+  const { folder, picture } = found
+  const drive = getDriveClient()
+  const ids = [picture.id, ...(picture.textFileId ? [picture.textFileId] : [])]
+  for (const fileId of ids) {
+    await drive.files.update({ fileId, addParents: binFolderId, removeParents: folder.id, fields: 'id', supportsAllDrives: true })
+  }
+  return true
 }
 
 // Writes the picture's meaning into its .txt as me, making `<name>.txt` next to it when it has none yet.

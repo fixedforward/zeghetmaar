@@ -8,8 +8,31 @@ export function isDriveId(value: string): boolean {
   return /^[A-Za-z0-9_-]+$/.test(value)
 }
 
+const MAX_PARENT_LEVELS = 8
+
+function isDriveNotFound(err: unknown): boolean {
+  const e = err as { code?: number | string; response?: { status?: number } }
+  return e.response?.status === 404 || e.code === 404
+}
+
+// Walks up the parents as the service account; a file Drive can't find counts as outside.
 export async function isInsideFolderAsync(fileId: string, rootFolderId: string): Promise<boolean> {
-  throw new Error('Not implemented')
+  if (fileId === rootFolderId) return true
+  const drive = getDriveClient()
+  let current = fileId
+  for (let level = 0; level < MAX_PARENT_LEVELS; level++) {
+    let parents: string[] | null | undefined
+    try {
+      parents = (await drive.files.get({ fileId: current, fields: 'parents', supportsAllDrives: true })).data.parents
+    } catch (err) {
+      if (isDriveNotFound(err)) return false
+      throw err
+    }
+    if (!parents || parents.length === 0) return false
+    if (parents.includes(rootFolderId)) return true
+    current = parents[0]
+  }
+  return false
 }
 
 export async function listDriveFolderFilesAsync(folderId: string): Promise<DriveFile[]> {

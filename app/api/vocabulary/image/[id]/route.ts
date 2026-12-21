@@ -2,14 +2,15 @@ import { Readable } from 'stream'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
 import { DRIVE_NOT_CONNECTED } from '@/app/lib/driveBucket'
-import { isDriveId } from '@/app/lib/driveFolder'
+import { isDriveId, isInsideFolderAsync } from '@/app/lib/driveFolder'
 import { getDriveMediaAsync } from '@/app/lib/driveListeningStore'
 import {
-  getVocabularyFolderId, isImageMimeType, movePictureToBinAsync, saveVocabularyTextAsync, VOCABULARY_FOLDER_NOT_SET,
+  isImageMimeType, movePictureToBinAsync, saveVocabularyTextAsync,
 } from '@/app/lib/driveVocabularyStore'
 import { isInvalidGrantError } from '@/app/lib/googleDriveAuth'
 import { readJsonBody } from '@/app/lib/requestBody'
 import { store } from '@/app/lib/store'
+import { requireUserFoldersAsync } from '@/app/lib/userFolders'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const current = await requireUserAsync()
@@ -18,7 +19,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
 
+  const userFolders = await requireUserFoldersAsync(current.user)
+  if ('response' in userFolders) return userFolders.response
+  const { folders } = userFolders
+
   try {
+    if (!(await isInsideFolderAsync(id, folders.vocabulary))) {
+      return NextResponse.json({ error: 'Afbeelding niet gevonden in de afbeeldingenmap.' }, { status: 404 })
+    }
     const media = await getDriveMediaAsync(id, null)
     const contentType = media.headers['content-type']
     if (!isImageMimeType(contentType)) {
@@ -45,11 +53,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
 
-  const folderId = getVocabularyFolderId()
-  if (!folderId) return NextResponse.json({ error: VOCABULARY_FOLDER_NOT_SET }, { status: 501 })
+  const userFolders = await requireUserFoldersAsync(current.user)
+  if ('response' in userFolders) return userFolders.response
+  const { folders } = userFolders
 
   try {
-    if (!(await movePictureToBinAsync(folderId, folderId, id))) {
+    if (!(await movePictureToBinAsync(folders.vocabulary, folders.bin, id))) {
       return NextResponse.json({ error: 'Afbeelding niet gevonden in de afbeeldingenmap.' }, { status: 404 })
     }
     return NextResponse.json({ ok: true })
@@ -67,8 +76,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
 
-  const folderId = getVocabularyFolderId()
-  if (!folderId) return NextResponse.json({ error: VOCABULARY_FOLDER_NOT_SET }, { status: 501 })
+  const userFolders = await requireUserFoldersAsync(current.user)
+  if ('response' in userFolders) return userFolders.response
+  const { folders } = userFolders
 
   const body = await readJsonBody(req)
   const text = typeof body.text === 'string' ? body.text.trim() : ''
@@ -78,7 +88,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!bucket) return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
 
   try {
-    const textFileId = await saveVocabularyTextAsync(folderId, bucket.refreshToken, id, text)
+    const textFileId = await saveVocabularyTextAsync(folders.vocabulary, bucket.refreshToken, id, text)
     if (!textFileId) return NextResponse.json({ error: 'Afbeelding niet gevonden in de afbeeldingenmap.' }, { status: 404 })
     return NextResponse.json({ text, textFileId })
   } catch (err) {

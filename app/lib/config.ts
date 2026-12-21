@@ -17,12 +17,6 @@ export interface AppConfig {
     }
     // Reads the listening and vocabulary folders on Drive.
     serviceAccount: Record<string, unknown>
-    googleListeningFolder?: {
-      folderId: string
-    }
-    googleVocabularyFolder?: {
-      folderId: string
-    }
     googleUsersFolder?: {
       folderId: string
     }

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
-import { isDriveId } from '@/app/lib/driveFolder'
+import { isDriveId, isInsideFolderAsync } from '@/app/lib/driveFolder'
 import { readVocabularyTextAsync } from '@/app/lib/driveVocabularyStore'
+import { requireUserFoldersAsync } from '@/app/lib/userFolders'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const current = await requireUserAsync()
@@ -10,7 +11,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
 
+  const userFolders = await requireUserFoldersAsync(current.user)
+  if ('response' in userFolders) return userFolders.response
+  const { folders } = userFolders
+
   try {
+    if (!(await isInsideFolderAsync(id, folders.vocabulary))) {
+      return NextResponse.json({ error: 'Bestand niet gevonden in de afbeeldingenmap.' }, { status: 404 })
+    }
     const text = await readVocabularyTextAsync(id)
     if (text === null) return NextResponse.json({ error: 'Geen .txt-bestand.' }, { status: 415 })
     return NextResponse.json({ text })

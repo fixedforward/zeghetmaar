@@ -1,5 +1,4 @@
 import type { Readable } from 'stream'
-import { config } from './config'
 import { getDriveClient } from './driveClient'
 import type { HardToHearStore } from './store/types'
 import { listeningVideoKey } from './storedData'
@@ -11,10 +10,6 @@ import type { HardToHearPhrase, HardToHearVideo, ListeningLesson, ListeningTreeF
 const MAX_TREE_DEPTH = 5
 
 type NamedDriveFile = DriveFile & { id: string; name: string }
-
-export function getListeningRootFolderId(): string | undefined {
-  return config.database.googleListeningFolder?.folderId || undefined
-}
 
 export function isMediaMimeType(mimeType: string | null | undefined): boolean {
   return !!mimeType && (mimeType.startsWith('video/') || mimeType.startsWith('audio/'))

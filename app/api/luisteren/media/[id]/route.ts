@@ -1,8 +1,9 @@
 import { Readable } from 'stream'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
-import { isDriveId } from '@/app/lib/driveFolder'
+import { isDriveId, isInsideFolderAsync } from '@/app/lib/driveFolder'
 import { getDriveMediaAsync, isMediaMimeType } from '@/app/lib/driveListeningStore'
+import { requireUserFoldersAsync } from '@/app/lib/userFolders'
 
 const FORWARDED_HEADERS = ['content-type', 'content-length', 'content-range']
 
@@ -13,7 +14,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
 
+  const userFolders = await requireUserFoldersAsync(current.user)
+  if ('response' in userFolders) return userFolders.response
+  const { folders } = userFolders
+
   try {
+    if (!(await isInsideFolderAsync(id, folders.listening))) {
+      return NextResponse.json({ error: 'Bestand niet gevonden.' }, { status: 404 })
+    }
     const media = await getDriveMediaAsync(id, req.headers.get('range'))
     if (!isMediaMimeType(media.headers['content-type'])) {
       media.stream.destroy()
