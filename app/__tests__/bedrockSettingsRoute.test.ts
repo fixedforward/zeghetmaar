@@ -2,16 +2,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { useMemoryMongoStore } from './helpers/memoryMongo'
-import type { AppStore } from '../lib/store/types'
+import { USER_A, addTestUserAsync, loginAs } from './helpers/testUsers'
+import type { AppStore, UserStore } from '../lib/store/types'
 
-const { authMock, store, config } = vi.hoisted(() => ({
+const { authMock, store, storeForUser, config } = vi.hoisted(() => ({
   authMock: vi.fn(),
   store: {} as AppStore,
+  storeForUser: vi.fn<(userId: string) => UserStore>(),
   config: { aiProviders: {} as { bedrock?: { apiKey: string; region: string } } },
 }))
 
 vi.mock('@/auth', () => ({ auth: authMock }))
-vi.mock('@/app/lib/store', () => ({ store }))
+vi.mock('@/app/lib/store', () => ({ store, storeForUser }))
 vi.mock('@/app/lib/config', () => ({ config }))
 
 import { GET, PUT, DELETE } from '../api/settings/bedrock/route'
@@ -25,12 +27,14 @@ const put = (body: unknown) =>
   PUT(new NextRequest('http://localhost/api/settings/bedrock', { method: 'PUT', body: JSON.stringify(body) }))
 
 describe('/api/settings/bedrock', () => {
-  useMemoryMongoStore(store)
+  useMemoryMongoStore(store, storeForUser)
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-18T16:00:00Z'))
-    authMock.mockResolvedValue({ user: { email: 'me@example.com' } })
+    await addTestUserAsync(store, 'me@example.com', { isAdmin: true })
+    await addTestUserAsync(store, USER_A)
+    loginAs(authMock, 'me@example.com')
     config.aiProviders.bedrock = undefined
   })
 
@@ -39,11 +43,20 @@ describe('/api/settings/bedrock', () => {
   })
 
   it('requires login', async () => {
-    authMock.mockResolvedValue(null)
+    loginAs(authMock, null)
 
     expect((await GET()).status).toBe(401)
     expect((await put({ apiKey: 'ABSKx', region: 'eu-west-1' })).status).toBe(401)
     expect((await DELETE()).status).toBe(401)
+    expect(await store.settings.getBedrockAsync()).toBeNull()
+  })
+
+  it('answers 403 for a user who is not an admin and changes nothing', async () => {
+    loginAs(authMock, USER_A)
+
+    expect((await GET()).status).toBe(403)
+    expect((await put({ apiKey: 'ABSKx', region: 'eu-west-1' })).status).toBe(403)
+    expect((await DELETE()).status).toBe(403)
     expect(await store.settings.getBedrockAsync()).toBeNull()
   })
 

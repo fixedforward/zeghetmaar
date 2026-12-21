@@ -1,0 +1,135 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { NextRequest } from 'next/server'
+import { useMemoryMongoStore } from './helpers/memoryMongo'
+import { USER_A, USER_B, addTestUserAsync, loginAs } from './helpers/testUsers'
+import type { AppStore, AppUser, UserStore } from '../lib/store/types'
+
+const { authMock, store, storeForUser } = vi.hoisted(() => ({
+  authMock: vi.fn(),
+  store: {} as AppStore,
+  storeForUser: vi.fn<(userId: string) => UserStore>(),
+}))
+
+vi.mock('@/auth', () => ({ auth: authMock }))
+vi.mock('@/app/lib/store', () => ({ store, storeForUser }))
+
+import { GET, POST, PUT } from '../api/users/route'
+import { GET as getNotes } from '../api/notes/route'
+
+const ADMIN = 'admin@example.com'
+
+const request = (method: string, body: unknown) =>
+  new NextRequest('http://localhost/api/users', { method, body: JSON.stringify(body) })
+
+const post = (body: unknown) => POST(request('POST', body))
+const put = (body: unknown) => PUT(request('PUT', body))
+
+describe('/api/users', () => {
+  useMemoryMongoStore(store, storeForUser)
+
+  let admin: AppUser
+  let ann: AppUser
+
+  beforeEach(async () => {
+    admin = await addTestUserAsync(store, ADMIN, { isAdmin: true })
+    ann = await addTestUserAsync(store, USER_A)
+    loginAs(authMock, ADMIN)
+  })
+
+  it('requires login', async () => {
+    loginAs(authMock, null)
+
+    expect((await GET()).status).toBe(401)
+    expect((await post({ email: USER_B })).status).toBe(401)
+    expect((await put({ id: ann.id, disabled: true })).status).toBe(401)
+    expect(await store.users.getByEmailAsync(USER_B)).toBeNull()
+  })
+
+  it('answers 403 for a user who is not an admin', async () => {
+    loginAs(authMock, USER_A)
+
+    expect((await GET()).status).toBe(403)
+    expect((await post({ email: USER_B })).status).toBe(403)
+    expect((await put({ id: ann.id, disabled: true })).status).toBe(403)
+    expect(await store.users.getByEmailAsync(USER_B)).toBeNull()
+    expect((await store.users.getByIdAsync(ann.id))?.disabled).toBeUndefined()
+  })
+
+  it('GET lists the users', async () => {
+    const res = await GET()
+
+    expect(res.status).toBe(200)
+    expect((await res.json()).users).toEqual(await store.users.listAsync())
+    expect((await store.users.listAsync()).map(user => user.email)).toEqual(expect.arrayContaining([ADMIN, USER_A]))
+  })
+
+  it('POST adds a user with a trimmed email and lists it', async () => {
+    const res = await post({ email: `  ${USER_B}  ` })
+
+    expect(res.status).toBe(201)
+    const { users } = await res.json()
+    expect(users.map((user: AppUser) => user.email)).toContain(USER_B)
+    expect(await store.users.getByEmailAsync(USER_B)).not.toBeNull()
+  })
+
+  it('POST answers 409 for an email that is taken, also in another case', async () => {
+    const expected = { error: 'Dit e-mailadres heeft al toegang.' }
+
+    const same = await post({ email: USER_A })
+    const otherCase = await post({ email: USER_A.toUpperCase() })
+
+    expect(same.status).toBe(409)
+    expect(await same.json()).toEqual(expected)
+    expect(otherCase.status).toBe(409)
+    expect(await otherCase.json()).toEqual(expected)
+  })
+
+  it('POST answers 400 for an email without @', async () => {
+    const res = await post({ email: 'nobody' })
+
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'Vul een geldig e-mailadres in.' })
+    expect(await post({})).toHaveProperty('status', 400)
+  })
+
+  it('PUT disables a user, who then gets 403 on a data route, and enables them again', async () => {
+    const disabled = await put({ id: ann.id, disabled: true })
+
+    expect(disabled.status).toBe(200)
+    expect((await disabled.json()).users.find((user: AppUser) => user.id === ann.id).disabled).toBe(true)
+    loginAs(authMock, USER_A)
+    expect((await getNotes()).status).toBe(403)
+
+    loginAs(authMock, ADMIN)
+    const enabled = await put({ id: ann.id, disabled: false })
+
+    expect(enabled.status).toBe(200)
+    expect((await enabled.json()).users.find((user: AppUser) => user.id === ann.id).disabled).toBeFalsy()
+    loginAs(authMock, USER_A)
+    expect((await getNotes()).status).toBe(200)
+  })
+
+  it('PUT refuses to disable the admin themselves', async () => {
+    const res = await put({ id: admin.id, disabled: true })
+
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'Je kunt jezelf niet uitschakelen.' })
+    expect((await store.users.getByIdAsync(admin.id))?.disabled).toBeUndefined()
+  })
+
+  it('PUT answers 404 for an unknown id', async () => {
+    const res = await put({ id: 'unknown', disabled: true })
+
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'Gebruiker niet gevonden.' })
+  })
+
+  it('PUT answers 400 for a bad body', async () => {
+    for (const body of [{ id: ann.id }, { id: ann.id, disabled: 'true' }, { disabled: true }, {}]) {
+      const res = await put(body)
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: 'Ongeldige aanvraag.' })
+    }
+  })
+})

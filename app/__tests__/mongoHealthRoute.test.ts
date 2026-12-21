@@ -1,13 +1,15 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
-const { authMock, getDbMock, commandMock } = vi.hoisted(() => ({
-  authMock: vi.fn(),
+const { requireAdminMock, getDbMock, commandMock } = vi.hoisted(() => ({
+  requireAdminMock: vi.fn(),
   getDbMock: vi.fn(),
   commandMock: vi.fn(),
 }))
 
-vi.mock('@/auth', () => ({ auth: authMock }))
+vi.mock('@/auth', () => ({ auth: async () => ({ user: { email: 'me@example.com' } }) }))
+vi.mock('@/app/lib/currentUser', () => ({ requireAdminAsync: requireAdminMock }))
 vi.mock('@/app/lib/mongoClient', () => ({ getMongoDbAsync: getDbMock }))
 
 import { GET } from '../api/health/mongo/route'
@@ -15,15 +17,22 @@ import { GET } from '../api/health/mongo/route'
 describe('GET /api/health/mongo', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    authMock.mockResolvedValue({ user: { email: 'me@example.com' } })
+    requireAdminMock.mockImplementation(async () => loggedInAs({ ...TEST_USER, isAdmin: true }))
     getDbMock.mockResolvedValue({ command: commandMock })
     commandMock.mockResolvedValue({ ok: 1 })
   })
 
   it('requires login', async () => {
-    authMock.mockResolvedValue(null)
+    requireAdminMock.mockImplementation(async () => loggedOut())
 
     expect((await GET()).status).toBe(401)
+    expect(getDbMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 403 for a user who is not an admin', async () => {
+    requireAdminMock.mockImplementation(async () => noAccess())
+
+    expect((await GET()).status).toBe(403)
     expect(getDbMock).not.toHaveBeenCalled()
   })
 
