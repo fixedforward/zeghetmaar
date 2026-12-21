@@ -72,7 +72,7 @@ export default function HomeClient() {
   const usefulLinks = useUsefulLinks()
   const notes = useNotes()
   const grammarTopics = useGrammarTopics()
-  const vocabularyPictures = useVocabularyPictures()
+  const vocabularyPictures = useVocabularyPictures(isAdmin)
   const settingsModal = useSettingsModal()
   const tabSettings = useTabSettings()
   const { theme, setTheme } = useTheme()
@@ -219,6 +219,7 @@ export default function HomeClient() {
               <AfbeeldingenTab
                 {...vocabularyPictures}
                 isLoggedIn={!!session}
+                isAdmin={isAdmin}
                 tracker={{
                   practicedDates: afbeeldingenTracker.practicedDates,
                   onCheckIn: afbeeldingenTracker.markPracticedToday,

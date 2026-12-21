@@ -65,5 +65,9 @@ export function sentencesAroundCues(cues: TranscriptCue[], firstCue: number, las
 }
 
 export function transcriptText(cues: TranscriptCue[]): string {
-  throw new Error('Not implemented')
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return cues.map(cue => {
+    const seconds = Math.floor(cue.start)
+    return `[${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}] ${cue.text}`
+  }).join('\n')
 }

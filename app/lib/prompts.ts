@@ -64,16 +64,15 @@ function requiredWordsInstruction(source: string): string {
   return `Noem bij elke vraag 1 tot 3 nieuwe of moeilijke woorden of uitdrukkingen uit ${source} die ik in mijn antwoord moet gebruiken. Controleer in je feedback of ik ze gebruikt heb en of dat goed ging.`
 }
 
-// Links to the transcript instead of pasting it: a whole transcript is too long for a URL.
-export function listeningComprehensionPrompt(title: string, transcriptUrl: string): string {
+export function listeningComprehensionPrompt(title: string, transcript: string): string {
   return [
     `Ik leer Nederlands en heb net naar "${title}" geluisterd.`,
-    `Het transcript (een .srt-bestand) staat hier: ${transcriptUrl}`,
-    `Open het transcript en controleer mijn begrip door mij 7 vragen over de inhoud te stellen, in het Nederlands.`,
+    `Dit is het transcript, met per regel het tijdstip waarop die regel begint:`,
+    transcript,
+    `Controleer mijn begrip door mij 7 vragen over de inhoud te stellen, in het Nederlands.`,
     `Zet bij elke vraag ongeveer op welk tijdstip in het transcript het antwoord zit (bijv. "rond 03:20"), zodat ik het kan terugluisteren.`,
     requiredWordsInstruction('het transcript'),
     ONE_QUESTION_AT_A_TIME,
-    `Kun je de link niet openen? Zeg dat dan meteen, in plaats van te raden wat erin staat.`,
   ].join('\n')
 }
 

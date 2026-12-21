@@ -8,7 +8,7 @@ export function vocabularyImageUrl(picture: Pick<VocabularyPicture, 'id'>): stri
   return `/api/vocabulary/image/${picture.id}`
 }
 
-export function useVocabularyPictures(_isAdmin = false) {
+export function useVocabularyPictures(isAdmin: boolean) {
   const [topics, setTopics] = useState<VocabularyTopic[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -23,13 +23,15 @@ export function useVocabularyPictures(_isAdmin = false) {
     requested.current = true
     setLoading(true)
     setError(null)
-    fetch('/api/vocabulary/folder')
-      .then(async res => {
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
-        setFolderUrl(data.url)
-      })
-      .catch((err: Error) => console.error('[useVocabularyPictures] Failed to load the folder link:', err.message))
+    if (isAdmin) {
+      fetch('/api/vocabulary/folder')
+        .then(async res => {
+          const data = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+          setFolderUrl(data.url)
+        })
+        .catch((err: Error) => console.error('[useVocabularyPictures] Failed to load the folder link:', err.message))
+    }
     fetch('/api/vocabulary')
       .then(async res => {
         const data = await res.json().catch(() => ({}))
@@ -41,7 +43,7 @@ export function useVocabularyPictures(_isAdmin = false) {
         setError(err.message)
       })
       .finally(() => setLoading(false))
-  }, [])
+  }, [isAdmin])
 
   // Loads each picture's .txt once, in the background.
   const loadTexts = useCallback((pictures: VocabularyPicture[]) => {

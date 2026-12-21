@@ -208,12 +208,13 @@ export function TranscriptPlayer({ folderId, fileId }: { folderId: string; fileI
         {subtitlesFound && (
           <button
             type="button"
-            onClick={player.checkComprehensionInChatGpt}
+            onClick={player.checkComprehensionInChatGptAsync}
             className="px-3 py-1.5 text-sm border rounded text-blue-600 hover:bg-gray-50"
           >
             Comprehension controleren
           </button>
         )}
+        {player.comprehensionPasteHint && <p className="text-sm text-gray-700">Vraag + hele tekst gekopieerd. Plak in ChatGPT met ⌘V.</p>}
         {subtitlesFound && (
           <section className="rounded border border-gray-200 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">

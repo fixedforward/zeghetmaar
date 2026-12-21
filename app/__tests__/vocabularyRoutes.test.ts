@@ -72,6 +72,8 @@ function postForm(handler: (req: NextRequest) => Promise<Response>, fields: Reco
 beforeEach(() => {
   vi.resetAllMocks()
   requireUserMock.mockImplementation(async () => loggedInAs())
+  // The shared route tests only set the user check, so the folder route's admin check answers the same unless a test sets it.
+  requireAdminMock.mockImplementation(() => requireUserMock())
   requireFoldersMock.mockResolvedValue({ folders: FOLDERS })
   isInsideMock.mockResolvedValue(true)
   usageMock.mockResolvedValue(0)

@@ -1,4 +1,4 @@
-import { explainPhrasePrompt, checkAnswerPrompt, listeningComprehensionPrompt, languageIslandPrompt, languageIslandsQuizPrompt } from './prompts'
+import { explainPhrasePrompt, checkAnswerPrompt, languageIslandPrompt, languageIslandsQuizPrompt } from './prompts'
 import type { LanguageIsland } from '../types'
 import { openPopupWindow } from './popup'
 
@@ -6,18 +6,8 @@ export function buildChatGptExplainUrl(phrase: string, context?: string): string
   return `https://chatgpt.com/?q=${encodeURIComponent(explainPhrasePrompt(phrase, context))}`
 }
 
-// The normal "anyone with the link" share link: ChatGPT said it couldn't open the
-// uc?export=download link and asked for this one instead.
-export function driveShareUrl(fileId: string): string {
-  return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view?usp=sharing`
-}
-
 export function driveFolderUrl(folderId: string): string {
   return `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`
-}
-
-export function buildChatGptListeningComprehensionUrl(title: string, subtitleFileId: string): string {
-  return `https://chatgpt.com/?q=${encodeURIComponent(listeningComprehensionPrompt(title, driveShareUrl(subtitleFileId)))}`
 }
 
 export function buildChatGptCheckAnswerUrl(phrase: string, situation: string, answer: string, extraWords: string[] = []): string {

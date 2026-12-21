@@ -13,11 +13,11 @@ const ALL_TOPICS = ''
 
 type Props = ReturnType<typeof useVocabularyPictures> & {
   isLoggedIn: boolean
-  isAdmin?: boolean
+  isAdmin: boolean
   tracker: ComponentProps<typeof PracticeCounter>
 }
 
-export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
+export function AfbeeldingenTab({ isLoggedIn, isAdmin, tracker, ...vocabulary }: Props) {
   const { topics, loading, error, texts, folderUrl, loadTopics, loadTexts, deletePictureAsync, saveTextAsync } = vocabulary
   const practice = usePicturePractice(tracker.onCheckIn)
   const [topic, setTopic] = useState(ALL_TOPICS)
@@ -73,14 +73,16 @@ export function AfbeeldingenTab({ isLoggedIn, tracker, ...vocabulary }: Props) {
           Beschrijf elke afbeelding hardop in het Nederlands, daarna zie je de betekenis uit het .txt-bestand met dezelfde naam ernaast in Drive.
         </p>
         <div className="flex flex-wrap justify-end gap-2 shrink-0">
-          <button
-            onClick={openChatGptToAddAsync}
-            disabled={!folderUrl}
-            title="Opent ChatGPT met de link naar je Drive-map en de opdracht het instructiebestand in de map te volgen"
-            className="px-3 py-1 text-sm rounded border border-purple-300 text-purple-700 hover:bg-purple-50 disabled:opacity-50"
-          >
-            Toevoegen via ChatGPT ↗
-          </button>
+          {isAdmin && (
+            <button
+              onClick={openChatGptToAddAsync}
+              disabled={!folderUrl}
+              title="Opent ChatGPT met de link naar je Drive-map en de opdracht het instructiebestand in de map te volgen"
+              className="px-3 py-1 text-sm rounded border border-purple-300 text-purple-700 hover:bg-purple-50 disabled:opacity-50"
+            >
+              Toevoegen via ChatGPT ↗
+            </button>
+          )}
           <button
             onClick={() => setShowUpload(!showUpload)}
             className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600"

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { HardToHearPhrase, ListeningLesson } from '../types'
-import { findActiveCueIndex, findCueIndexByText, sentencesAroundCues } from '../lib/srt'
-import { buildChatGptExplainUrl, buildChatGptListeningComprehensionUrl, openChatGptInBackground } from '../lib/chatgpt'
+import { findActiveCueIndex, findCueIndexByText, sentencesAroundCues, transcriptText } from '../lib/srt'
+import { buildChatGptExplainUrl, openChatGptInBackground, openChatGptWithPromptAsync } from '../lib/chatgpt'
+import { listeningComprehensionPrompt } from '../lib/prompts'
 import { isModalOpen, isTypingTarget } from '../lib/keyboard'
 
 const CONTEXT_SENTENCES = 3
@@ -17,6 +18,7 @@ export function useTranscriptPlayer(folderId: string, fileId: string) {
   const subtitleTrackRef = useRef<TextTrack | null>(null)
   // Where playSegment should pause; null when playing normally.
   const segmentEndRef = useRef<number | null>(null)
+  const [comprehensionPasteHint, setComprehensionPasteHint] = useState(false)
   const [lesson, setLesson] = useState<ListeningLesson | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [activeIndex, setActiveIndex] = useState(-1)
@@ -165,19 +167,20 @@ export function useTranscriptPlayer(folderId: string, fileId: string) {
     openChatGptInBackground(buildChatGptExplainUrl(sentence, contextAroundCues(index, index)))
   }, [lesson, contextAroundCues])
 
-  const checkComprehensionInChatGpt = useCallback(() => {
-    if (!lesson?.subtitleFileId) return
-    openChatGptInBackground(buildChatGptListeningComprehensionUrl(lesson.name, lesson.subtitleFileId))
-  }, [lesson])
-
   const checkComprehensionInChatGptAsync = async (): Promise<void> => {
-    throw new Error('Not implemented')
+    if (!lesson) return
+    try {
+      const how = await openChatGptWithPromptAsync(listeningComprehensionPrompt(lesson.name, transcriptText(lesson.cues)))
+      setComprehensionPasteHint(how === 'clipboard')
+    } catch (err) {
+      console.error('[useTranscriptPlayer]', (err as Error).message)
+    }
   }
 
   return {
-    comprehensionPasteHint: false,
+    comprehensionPasteHint,
     checkComprehensionInChatGptAsync,
     mediaRef, lesson, error, activeIndex, subtitlesOn, duration,
-    syncActiveCue, syncDuration, seekTo, playSegment, playHardToHear, linesAround, seekToCueBy, togglePlay, pause, skipBy, toggleSubtitles, contextAroundCues, explainCueInChatGpt, checkComprehensionInChatGpt,
+    syncActiveCue, syncDuration, seekTo, playSegment, playHardToHear, linesAround, seekToCueBy, togglePlay, pause, skipBy, toggleSubtitles, contextAroundCues, explainCueInChatGpt,
   }
 }
