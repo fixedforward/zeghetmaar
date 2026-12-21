@@ -1,6 +1,7 @@
 import NextAuth from 'next-auth'
 import Google from 'next-auth/providers/google'
 import { config } from '@/app/lib/config'
+import { isAllowedSignInAsync } from '@/app/lib/currentUser'
 import { GOOGLE_DRIVE_SCOPE, saveGoogleRefreshTokenAsync } from '@/app/lib/googleDriveAuth'
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -20,7 +21,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     signIn({ profile }) {
-      return profile?.email?.toLowerCase() === config.auth.adminEmail.trim().toLowerCase()
+      return isAllowedSignInAsync(profile?.email)
     },
   },
   events: {
