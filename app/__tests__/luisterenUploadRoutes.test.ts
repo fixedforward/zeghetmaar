@@ -172,6 +172,17 @@ describe('POST /api/luisteren/upload', () => {
     expect(startUploadMock).not.toHaveBeenCalled()
   })
 
+  it('lets the admin upload over 3 GB', async () => {
+    requireUserMock.mockImplementation(async () => loggedInAs({ ...TEST_USER, isAdmin: true }))
+    usageMock.mockResolvedValue(STORAGE_LIMIT_BYTES + 1)
+    startUploadMock.mockResolvedValue('https://upload.example.com/s1')
+
+    const res = await postUpload(VIDEO)
+
+    expect(res.status).toBe(200)
+    expect(usageMock).not.toHaveBeenCalled()
+  })
+
   it('answers 413 over 3 GB, without starting an upload or making a folder', async () => {
     usageMock.mockResolvedValue(STORAGE_LIMIT_BYTES - 1000)
 

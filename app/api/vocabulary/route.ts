@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
   const bucket = await store.settings.getDriveBucketAsync()
   if (!bucket) return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
 
-  const full = await storageFullResponseAsync(folders, picture.data.length)
+  const full = await storageFullResponseAsync(current.user, folders, picture.data.length)
   if (full) return full
 
   try {

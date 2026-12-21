@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const full = await storageFullResponseAsync(folders, size)
+    const full = await storageFullResponseAsync(current.user, folders, size)
     if (full) return full
 
     const parentId = folderName !== null

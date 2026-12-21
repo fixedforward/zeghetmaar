@@ -6,6 +6,7 @@ const { usageMock } = vi.hoisted(() => ({ usageMock: vi.fn() }))
 vi.mock('../lib/driveFolder', () => ({ getFolderUsageBytesAsync: usageMock }))
 
 import { STORAGE_FULL, STORAGE_LIMIT_BYTES, storageFullResponseAsync } from '../lib/storageQuota'
+import { TEST_USER } from './helpers/currentUserMock'
 
 const FOLDERS = { root: 'root-a', listening: 'listen-a', vocabulary: 'vocab-a', bin: 'bin-a' }
 
@@ -21,13 +22,13 @@ describe('storageFullResponseAsync', () => {
   it('is null while the usage plus the new file stays under the limit', async () => {
     usageMock.mockResolvedValue(STORAGE_LIMIT_BYTES - 1000)
 
-    expect(await storageFullResponseAsync(FOLDERS, 1000)).toBeNull()
+    expect(await storageFullResponseAsync(TEST_USER, FOLDERS, 1000)).toBeNull()
   })
 
   it('answers 413 with STORAGE_FULL when the usage plus the new file is over the limit', async () => {
     usageMock.mockResolvedValue(STORAGE_LIMIT_BYTES - 1000)
 
-    const res = await storageFullResponseAsync(FOLDERS, 1001)
+    const res = await storageFullResponseAsync(TEST_USER, FOLDERS, 1001)
 
     expect(res?.status).toBe(413)
     expect(await res?.json()).toEqual({ error: STORAGE_FULL })
@@ -36,13 +37,20 @@ describe('storageFullResponseAsync', () => {
   it('answers 413 when the folder is already over the limit', async () => {
     usageMock.mockResolvedValue(STORAGE_LIMIT_BYTES + 1)
 
-    expect((await storageFullResponseAsync(FOLDERS, 0))?.status).toBe(413)
+    expect((await storageFullResponseAsync(TEST_USER, FOLDERS, 0))?.status).toBe(413)
+  })
+
+  it('never limits the admin and does not measure the admin\'s folder', async () => {
+    usageMock.mockResolvedValue(STORAGE_LIMIT_BYTES + 1)
+
+    expect(await storageFullResponseAsync({ ...TEST_USER, isAdmin: true }, FOLDERS, 1000)).toBeNull()
+    expect(usageMock).not.toHaveBeenCalled()
   })
 
   it('measures the root folder of the user and leaves the Afvalbak out', async () => {
     usageMock.mockResolvedValue(0)
 
-    await storageFullResponseAsync(FOLDERS, 10)
+    await storageFullResponseAsync(TEST_USER, FOLDERS, 10)
 
     expect(usageMock).toHaveBeenCalledWith('root-a', ['bin-a'])
   })
