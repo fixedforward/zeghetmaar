@@ -17,6 +17,7 @@ import { useUsefulLinks } from './hooks/useUsefulLinks'
 import { useNotes } from './hooks/useNotes'
 import { usePracticeTracker } from './hooks/usePracticeTracker'
 import { useSettingsModal } from './hooks/useSettingsModal'
+import { useTabOrder } from './hooks/useTabOrder'
 import { useTheme } from './hooks/useTheme'
 import { TAB_LABELS, isTab } from './config/tabs'
 import { chatGptGoalsFor, currentStreak, dailyGoalsFor, goalPracticedDays } from './lib/dailyGoals'
@@ -79,6 +80,7 @@ export default function HomeClient() {
   const notes = useNotes()
   const vocabularyPictures = useVocabularyPictures()
   const settingsModal = useSettingsModal()
+  const tabOrder = useTabOrder()
   const { theme, setTheme } = useTheme()
 
   const selectTab = (tab: Tab) => {
@@ -147,6 +149,7 @@ export default function HomeClient() {
   const practicedDays = goalPracticedDays(practicedDates)
   const navProps = {
     activeTab,
+    groups: tabOrder.groups,
     doneToday: new Set<Tab>(goals.filter(g => g.done).map(g => g.tab)),
     onSelect: selectTab,
     onOpenSettings: settingsModal.open,
@@ -303,6 +306,7 @@ export default function HomeClient() {
         session={session}
         onSignIn={() => signIn('google')}
         onSignOut={() => signOut()}
+        tabOrder={tabOrder}
       />
     </div>
   )

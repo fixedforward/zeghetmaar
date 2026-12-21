@@ -34,6 +34,15 @@ export const TAB_GROUPS: TabGroup[] = [
   { id: 'hulpmiddelen', label: 'Hulpmiddelen', tabs: ['herschrijver', 'vertaler', 'links'] },
 ]
 
+// Each group with its tabs in the given order; a tab missing from it keeps its default place at the end.
+export function orderTabGroups(order: Tab[]): TabGroup[] {
+  const rank = (tab: Tab) => {
+    const i = order.indexOf(tab)
+    return i === -1 ? Infinity : i
+  }
+  return TAB_GROUPS.map(group => ({ ...group, tabs: [...group.tabs].sort((a, b) => rank(a) - rank(b)) }))
+}
+
 export function isTab(value: string): value is Tab {
   return value === 'vandaag' || (ALL_TABS as string[]).includes(value)
 }

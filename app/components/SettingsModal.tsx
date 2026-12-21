@@ -1,4 +1,6 @@
 import { MODEL_OPTIONS } from '../config/models'
+import { TAB_LABELS } from '../config/tabs'
+import type { useTabOrder } from '../hooks/useTabOrder'
 import type { useSettingsModal } from '../hooks/useSettingsModal'
 import { THEME_CHOICES, type ThemeChoice } from '../lib/theme'
 import { useHealthCheck } from '../hooks/useHealthCheck'
@@ -19,10 +21,11 @@ type Props = ReturnType<typeof useSettingsModal> & {
   session: SessionLike | null
   onSignIn: () => void
   onSignOut: () => void
+  tabOrder: ReturnType<typeof useTabOrder>
 }
 
 export function SettingsModal(props: Props) {
-  const { isOpen, close, activeModel, setActiveModel, theme, setTheme, session, onSignIn, onSignOut } = props
+  const { isOpen, close, activeModel, setActiveModel, theme, setTheme, session, onSignIn, onSignOut, tabOrder } = props
   const mongoCheck = useHealthCheck('/api/health/mongo')
 
   if (!isOpen) return null
@@ -114,6 +117,40 @@ export function SettingsModal(props: Props) {
               <option key={value} value={value}>{label}</option>
             ))}
           </select>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Volgorde van het menu</p>
+          {tabOrder.groups.map(group => (
+            <div key={group.id} className="space-y-1">
+              <p className="text-xs text-gray-500">{group.label}</p>
+              <ul className="space-y-1">
+                {group.tabs.map((tab, i) => (
+                  <li key={tab} className="flex items-center gap-2 border rounded px-2 py-1.5">
+                    <span className="flex-1 text-sm text-gray-800">{TAB_LABELS[tab]}</span>
+                    <button
+                      onClick={() => tabOrder.moveUp(tab)}
+                      disabled={i === 0}
+                      title="Omhoog"
+                      aria-label={`${TAB_LABELS[tab]} omhoog`}
+                      className="text-gray-400 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed text-xs px-1"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      onClick={() => tabOrder.moveDown(tab)}
+                      disabled={i === group.tabs.length - 1}
+                      title="Omlaag"
+                      aria-label={`${TAB_LABELS[tab]} omlaag`}
+                      className="text-gray-400 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed text-xs px-1"
+                    >
+                      ↓
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
         {session && <BedrockSettings />}

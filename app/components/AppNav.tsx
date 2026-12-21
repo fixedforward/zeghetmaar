@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import type { Tab } from '../types'
-import { TAB_GROUPS, TAB_LABELS, type TabGroup } from '../config/tabs'
+import { TAB_LABELS, type TabGroup } from '../config/tabs'
 import { TabIcon, type IconName } from './TabIcon'
 
 type Props = {
   activeTab: Tab
+  // The menu groups, with the tabs in my order from Instellingen.
+  groups: TabGroup[]
   doneToday: Set<Tab>
   onSelect: (tab: Tab) => void
   onOpenSettings: () => void
@@ -53,7 +55,7 @@ function SettingsButton({ onClick }: { onClick: () => void }) {
 }
 
 // Desktop: a menu on the left with the tabs in groups.
-export function SideNav({ activeTab, doneToday, onSelect, onOpenSettings }: Props) {
+export function SideNav({ activeTab, groups, doneToday, onSelect, onOpenSettings }: Props) {
   return (
     <nav aria-label="Hoofdmenu" className="hidden md:flex flex-col gap-5 w-60 shrink-0 h-screen sticky top-0 overflow-y-auto border-r border-gray-200 bg-white px-3 py-5">
       <div className="flex items-center gap-2.5 px-2">
@@ -66,7 +68,7 @@ export function SideNav({ activeTab, doneToday, onSelect, onOpenSettings }: Prop
         </div>
       </div>
       <NavItem tab="vandaag" active={activeTab === 'vandaag'} done={false} onSelect={onSelect} />
-      <NavGroups groups={TAB_GROUPS} activeTab={activeTab} doneToday={doneToday} onSelect={onSelect} />
+      <NavGroups groups={groups} activeTab={activeTab} doneToday={doneToday} onSelect={onSelect} />
       <div className="mt-auto">
         <SettingsButton onClick={onOpenSettings} />
       </div>
@@ -77,9 +79,8 @@ export function SideNav({ activeTab, doneToday, onSelect, onOpenSettings }: Prop
 type Sheet = 'oefenen' | 'meer'
 
 // Phone: a bar at the bottom. Oefenen and Meer open a sheet with the tabs of their groups.
-export function BottomNav({ activeTab, doneToday, onSelect, onOpenSettings }: Props) {
+export function BottomNav({ activeTab, groups, doneToday, onSelect, onOpenSettings }: Props) {
   const [sheet, setSheet] = useState<Sheet | null>(null)
-  const groups = TAB_GROUPS
   const practiceGroup = groups.find(g => g.id === 'oefenen')
   const directTabs: Tab[] = ['fraselijst', 'luisteren']
   const inMeer = activeTab !== 'vandaag' && !directTabs.includes(activeTab) && !practiceGroup?.tabs.includes(activeTab)

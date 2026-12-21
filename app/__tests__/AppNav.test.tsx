@@ -2,9 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { BottomNav, SideNav } from '../components/AppNav'
+import { TAB_GROUPS, orderTabGroups } from '../config/tabs'
 
 const baseProps = (): ComponentProps<typeof SideNav> => ({
   activeTab: 'vandaag',
+  groups: TAB_GROUPS,
   doneToday: new Set(['cloze']),
   onSelect: vi.fn(),
   onOpenSettings: vi.fn(),
@@ -17,6 +19,12 @@ describe('SideNav', () => {
       expect(screen.getByText(heading)).toBeTruthy()
     }
     expect(screen.getByRole('button', { name: /Herschrijver/ })).toBeTruthy()
+  })
+
+  it('shows the tabs of a group in my order', () => {
+    render(<SideNav {...baseProps()} groups={orderTabGroups(['links', 'herschrijver'])} />)
+    const names = screen.getAllByRole('button').map(b => b.textContent)
+    expect(names.indexOf('Handige links')).toBeLessThan(names.indexOf('Herschrijver'))
   })
 
   it('marks the open tab and the goals done today', () => {
