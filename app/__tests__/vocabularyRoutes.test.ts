@@ -5,11 +5,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
 const {
-  requireUserMock, requireFoldersMock, isInsideMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, userClientTokenMock, getBucketMock, bedrockConfigMock, bedrockChatMock,
+  requireUserMock, requireFoldersMock, isInsideMock, usageMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, userClientTokenMock, getBucketMock, bedrockConfigMock, bedrockChatMock,
 } = vi.hoisted(() => ({
   requireUserMock: vi.fn(),
   requireFoldersMock: vi.fn(),
   isInsideMock: vi.fn(),
+  usageMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
   filesUpdateMock: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('@/app/lib/userFolders', async importOriginal => ({
 vi.mock('@/app/lib/driveFolder', async importOriginal => ({
   ...(await importOriginal<typeof import('@/app/lib/driveFolder')>()),
   isInsideFolderAsync: isInsideMock,
+  getFolderUsageBytesAsync: usageMock,
 }))
 vi.mock('@/app/lib/store', () => ({ store: { settings: { getDriveBucketAsync: getBucketMock } } }))
 vi.mock('@/app/lib/driveClient', () => ({
@@ -45,6 +47,7 @@ vi.mock('@/app/lib/bedrockChat', () => ({ bedrockChatAsync: bedrockChatMock, cre
 import { GET as listTopics, POST as addPicture } from '../api/vocabulary/route'
 import { POST as describePicture } from '../api/vocabulary/describe/route'
 import { AI_DAILY_LIMIT, AI_LIMIT_REACHED } from '../lib/aiUsage'
+import { STORAGE_FULL, STORAGE_LIMIT_BYTES } from '../lib/storageQuota'
 import { GET as getImage, DELETE as deleteImage, PUT as putImageText } from '../api/vocabulary/image/[id]/route'
 import { GET as getText } from '../api/vocabulary/text/[id]/route'
 import { GET as getFolder } from '../api/vocabulary/folder/route'
@@ -70,6 +73,7 @@ beforeEach(() => {
   requireUserMock.mockImplementation(async () => loggedInAs())
   requireFoldersMock.mockResolvedValue({ folders: FOLDERS })
   isInsideMock.mockResolvedValue(true)
+  usageMock.mockResolvedValue(0)
 })
 
 const putText = (id: string) => putImageText(
@@ -377,6 +381,23 @@ describe('POST /api/vocabulary', () => {
     const revoked = await postForm(addPicture, fields)
     expect(revoked.status).toBe(503)
     expect((await revoked.json()).error).toBe(DRIVE_NOT_CONNECTED)
+  })
+
+  it('answers 413 over 3 GB without writing anything, counting the picture and leaving the Afvalbak out', async () => {
+    usageMock.mockResolvedValue(STORAGE_LIMIT_BYTES - 2)
+
+    const res = await postForm(addPicture, fields)
+
+    expect(res.status).toBe(413)
+    expect(await res.json()).toEqual({ error: STORAGE_FULL })
+    expect(usageMock).toHaveBeenCalledWith('root-a', ['bin-a'])
+    expect(userFilesCreateMock).not.toHaveBeenCalled()
+  })
+
+  it('does not check the quota for a request that fails its input checks', async () => {
+    await postForm(addPicture, { ...fields, name: '../kom' })
+
+    expect(usageMock).not.toHaveBeenCalled()
   })
 
   it('returns 500 when Drive fails', async () => {

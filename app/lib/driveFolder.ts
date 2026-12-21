@@ -61,3 +61,7 @@ export async function readDriveTextFileAsync(fileId: string): Promise<string> {
 
   return res.data as string
 }
+
+export async function getFolderUsageBytesAsync(_folderId: string, _skipFolderIds: string[]): Promise<number> {
+  throw new Error('Not implemented')
+}
