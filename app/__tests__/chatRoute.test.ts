@@ -10,7 +10,6 @@ const { config, createMock, getBedrockMock, requireUserMock } = vi.hoisted(() =>
   requireUserMock: vi.fn(),
 }))
 
-vi.mock('@/auth', () => ({ auth: vi.fn() }))
 vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
 vi.mock('@/app/lib/store', () => ({ store: { settings: { getBedrockAsync: getBedrockMock } } }))

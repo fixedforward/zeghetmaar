@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
-import { store } from '@/app/lib/store'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { readJsonBody } from '@/app/lib/requestBody'
 
-const UNAUTHORIZED = { error: 'Login om feature te gebruiken.' }
 const VIDEO_REQUIRED = { error: 'video is required.' }
 
 const videoName = (value: unknown) => typeof value === 'string' ? value.trim() : ''
 const isSeconds = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
 
 export async function GET(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const video = videoName(req.nextUrl.searchParams.get('video'))
   if (!video) return NextResponse.json(VIDEO_REQUIRED, { status: 400 })
@@ -25,8 +24,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const body = await readJsonBody(req)
   const video = videoName(body.video)
@@ -48,8 +48,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const body = await readJsonBody(req)
   const video = videoName(body.video)

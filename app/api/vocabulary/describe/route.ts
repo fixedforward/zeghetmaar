@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { DEFAULT_MODEL } from '@/app/config/models'
 import { bedrockChatAsync, createBedrockClient } from '@/app/lib/bedrockChat'
 import { getBedrockConfigAsync } from '@/app/lib/bedrockSettings'
@@ -9,8 +9,8 @@ import {
 
 // Claude looks at the picture and drafts its file name and meaning: { name, text }.
 export async function POST(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const currentUser = await requireUserAsync()
+  if (currentUser.response) return currentUser.response
 
   const current = await getBedrockConfigAsync()
   if (!current) return NextResponse.json({ error: 'Bedrock is niet ingesteld (Instellingen → Amazon Bedrock).' }, { status: 500 })

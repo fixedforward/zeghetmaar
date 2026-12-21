@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
-import { store } from '@/app/lib/store'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { isValidObjectId, normalizeMeanings, normalizeTags, normalizeWord, toApiEntry } from '@/app/lib/storedData'
 
 export async function GET() {
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+
   try {
-    const docs = await store.phrases.getAllAsync()
+    const docs = await current.store.phrases.getAllAsync()
     return NextResponse.json(docs.map(toApiEntry))
   } catch (err) {
     console.error('[/api/words] Failed to read words:', err)
@@ -14,8 +16,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   let body: { word?: unknown; meanings?: unknown; tags?: unknown }
   try {
@@ -72,8 +75,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   let body: { id?: unknown; word?: unknown; meanings?: unknown; tags?: unknown; beheersing?: unknown; lastPracticedAt?: unknown; isFavorite?: unknown }
   try {
@@ -158,8 +162,9 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   let body: { id?: unknown }
   try {

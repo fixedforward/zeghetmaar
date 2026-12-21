@@ -74,7 +74,7 @@ describe('/api/tags', () => {
     const res = await DELETE(request('DELETE', { tag: 'verkeer' }))
 
     expect(await res.json()).toEqual({ ok: true, updated: 1 })
-    expect(await tagsOf(ann)).toEqual([[]])
+    expect(await tagsOf(ann)).toEqual([undefined])
     expect(await tagsOf(bob)).toEqual([['verkeer']])
   })
 })

@@ -36,6 +36,7 @@ import { SelectionPopup } from './components/SelectionPopup'
 import { PracticeModal } from './components/PracticeModal'
 import { SettingsModal } from './components/SettingsModal'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { LoginScreen } from './components/LoginScreen'
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   AccessDenied: 'Dit Google-account heeft geen toegang tot deze app.',
@@ -47,7 +48,7 @@ export default function HomeClient() {
   const [activeTab, setActiveTab] = useState<Tab>('vandaag')
   const [activeModel, setActiveModel] = useState(DEFAULT_MODEL)
   const [authError, setAuthError] = useState<string | null>(null)
-  const { data: session } = useSession()
+  const { data: session, status } = useSession()
   const taaleilandenTracker = usePracticeTracker('taaleilanden', !!session)
   const afbeeldingenTracker = usePracticeTracker('afbeeldingen', !!session)
   const luisterenTracker = usePracticeTracker('luisteren', !!session)
@@ -72,12 +73,11 @@ export default function HomeClient() {
   const selectTab = (tab: Tab) => {
     setActiveTab(tab)
     window.scrollTo(0, 0)
-    if (tab === 'fraselijst' || tab === 'vandaag') words.loadWords()
+    if (session && (tab === 'fraselijst' || tab === 'vandaag')) words.loadWords()
   }
 
   useEffect(() => {
     setMounted(true)
-    words.loadWords()
 
     const params = new URLSearchParams(window.location.search)
     const error = params.get('error')
@@ -94,6 +94,10 @@ export default function HomeClient() {
   }, [])
 
   useEffect(() => {
+    if (session) words.loadWords()
+  }, [session, words.loadWords])
+
+  useEffect(() => {
     if (session) {
       taaleilandenTracker.loadPracticeLog()
       afbeeldingenTracker.loadPracticeLog()
@@ -108,7 +112,10 @@ export default function HomeClient() {
     chatGptTrackers.actiebeschrijving.loadPracticeLog,
   ])
 
-  if (!mounted) return null
+  if (!mounted || status === 'loading') return null
+  if (!session) {
+    return <LoginScreen authError={authError} onDismissError={() => setAuthError(null)} onSignIn={() => signIn('google')} />
+  }
 
   const today = todayLocalIso()
   const practicedDates = {
@@ -134,18 +141,6 @@ export default function HomeClient() {
       <div className="flex-1 min-w-0">
         <main className="p-4 pb-28 md:px-8 md:py-8 max-w-3xl mx-auto">
           <h1 className="md:hidden text-lg font-bold mb-3">Zeg Het Maar</h1>
-          {authError && (
-            <div className="flex items-start justify-between gap-3 mb-3 p-3 rounded border border-red-200 bg-red-50 text-sm text-red-700">
-              <span>{authError}</span>
-              <button
-                onClick={() => setAuthError(null)}
-                className="text-red-400 hover:text-red-600 leading-none shrink-0"
-                title="Sluiten"
-              >
-                ✕
-              </button>
-            </div>
-          )}
           {activeTab !== 'vandaag' && <h2 className="text-2xl font-bold tracking-tight mb-4">{TAB_LABELS[activeTab]}</h2>}
 
           {activeTab === 'vandaag' && (

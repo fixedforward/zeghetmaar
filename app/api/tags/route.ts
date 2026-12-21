@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
-import { store } from '@/app/lib/store'
+import { requireUserAsync } from '@/app/lib/currentUser'
 
 export async function PUT(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   let body: { oldTag?: unknown; newTag?: unknown }
   try {
@@ -30,8 +30,9 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   let body: { tag?: unknown }
   try {

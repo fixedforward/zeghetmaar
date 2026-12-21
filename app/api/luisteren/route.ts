@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
-import { store } from '@/app/lib/store'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import type { ListeningLinkUpdate } from '@/app/lib/store/types'
 import { isListeningPhrase } from '@/app/lib/storedData'
 import { isYouTubeUrl } from '@/app/lib/youtube'
 import { readJsonBody } from '@/app/lib/requestBody'
 
-const UNAUTHORIZED = { error: 'Login om feature te gebruiken.' }
-
 export async function GET() {
-  const session = await auth()
-  if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   try {
     return NextResponse.json({ links: await store.listeningLinks.getAllAsync() })
@@ -21,8 +19,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const body = await readJsonBody(req)
   const url = typeof body.url === 'string' ? body.url.trim() : ''
@@ -38,8 +37,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const body = await readJsonBody(req)
   const id = typeof body.id === 'string' ? body.id : ''
@@ -69,8 +69,9 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const body = await readJsonBody(req)
   const id = typeof body.id === 'string' ? body.id : ''

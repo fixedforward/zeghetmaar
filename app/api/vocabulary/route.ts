@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import {
   addVocabularyPictureAsync, BIN_FOLDER_NAME, getVocabularyFolderId, getVocabularyTopicsAsync, VOCABULARY_FOLDER_NOT_SET,
   VocabularyNameTakenError,
@@ -9,8 +9,8 @@ import { isValidPictureName, readUploadedPictureAsync } from '@/app/lib/pictureU
 import { store } from '@/app/lib/store'
 
 export async function GET() {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
 
   const folderId = getVocabularyFolderId()
   if (!folderId) {
@@ -27,9 +27,8 @@ export async function GET() {
 
 // Adds a picture and its .txt to my Drive folder; form fields file, name, topic and text.
 export async function POST(req: NextRequest) {
-  const session = await auth()
-  const email = session?.user?.email
-  if (!session || !email) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
 
   const folderId = getVocabularyFolderId()
   if (!folderId) return NextResponse.json({ error: VOCABULARY_FOLDER_NOT_SET }, { status: 501 })
@@ -55,7 +54,7 @@ export async function POST(req: NextRequest) {
   }
   if (!text) return NextResponse.json({ error: 'Schrijf de betekenis.' }, { status: 400 })
 
-  const refreshToken = await store.settings.getGoogleRefreshTokenAsync(email)
+  const refreshToken = await store.settings.getGoogleRefreshTokenAsync(current.user.email)
   if (!refreshToken) return NextResponse.json({ error: GOOGLE_LOGIN_AGAIN }, { status: 403 })
 
   try {

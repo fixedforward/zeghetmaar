@@ -1,6 +1,6 @@
 import { Readable } from 'stream'
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { isDriveId } from '@/app/lib/driveFolder'
 import { getDriveMediaAsync } from '@/app/lib/driveListeningStore'
 import {
@@ -11,8 +11,8 @@ import { readJsonBody } from '@/app/lib/requestBody'
 import { store } from '@/app/lib/store'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
 
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
@@ -38,8 +38,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 // Moves the picture and its .txt to the Afvalbak folder in Drive.
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
 
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
@@ -60,9 +60,8 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
 // Saves the picture's meaning `{ text }` in its .txt in Drive, as me; makes the .txt when it's missing.
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  const email = session?.user?.email
-  if (!session || !email) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
 
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })
@@ -74,7 +73,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const text = typeof body.text === 'string' ? body.text.trim() : ''
   if (!text) return NextResponse.json({ error: 'Schrijf de betekenis.' }, { status: 400 })
 
-  const refreshToken = await store.settings.getGoogleRefreshTokenAsync(email)
+  const refreshToken = await store.settings.getGoogleRefreshTokenAsync(current.user.email)
   if (!refreshToken) return NextResponse.json({ error: GOOGLE_LOGIN_AGAIN }, { status: 403 })
 
   try {

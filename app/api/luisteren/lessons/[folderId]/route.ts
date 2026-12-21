@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { isDriveId } from '@/app/lib/driveFolder'
 import { getListeningLessonAsync } from '@/app/lib/driveListeningStore'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ folderId: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
 
   const { folderId } = await params
   const fileId = req.nextUrl.searchParams.get('file') ?? ''

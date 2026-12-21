@@ -1,6 +1,9 @@
+import { redirect } from 'next/navigation'
+import { auth } from '@/auth'
 import { TranscriptPlayer } from '../components/TranscriptPlayer'
 
 export default async function LuisterenTestPage({ searchParams }: { searchParams: Promise<{ folder?: string; file?: string }> }) {
+  if (!(await auth())) redirect('/')
   const { folder, file } = await searchParams
   return (
     <main className="p-4 max-w-[1600px] mx-auto space-y-3">

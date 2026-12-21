@@ -1,14 +1,14 @@
 import { Readable } from 'stream'
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { isDriveId } from '@/app/lib/driveFolder'
 import { getDriveMediaAsync, isMediaMimeType } from '@/app/lib/driveListeningStore'
 
 const FORWARDED_HEADERS = ['content-type', 'content-length', 'content-range']
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
 
   const { id } = await params
   if (!isDriveId(id)) return NextResponse.json({ error: 'Ongeldig bestand.' }, { status: 400 })

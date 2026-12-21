@@ -2,15 +2,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
-const { authMock, videosMock, rootMock, requireUserMock, getAllByVideoMock } = vi.hoisted(() => ({
-  authMock: vi.fn(),
+const { videosMock, rootMock, requireUserMock, getAllByVideoMock } = vi.hoisted(() => ({
   videosMock: vi.fn(),
   rootMock: vi.fn(),
   requireUserMock: vi.fn(),
   getAllByVideoMock: vi.fn(),
 }))
 
-vi.mock('@/auth', () => ({ auth: authMock }))
 vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
 vi.mock('@/app/lib/driveListeningStore', () => ({
   getHardToHearVideosAsync: videosMock,
@@ -22,7 +20,6 @@ import { GET } from '../api/luisteren/hard-to-hear/videos/route'
 describe('GET /api/luisteren/hard-to-hear/videos', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
     requireUserMock.mockImplementation(async () => loggedInAs(TEST_USER, { hardToHear: { getAllByVideoAsync: getAllByVideoMock } }))
     rootMock.mockReturnValue('root1')
   })

@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/auth'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { getListeningRootFolderId, getListeningTreeAsync } from '@/app/lib/driveListeningStore'
 
 export async function GET() {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
 
   const rootFolderId = getListeningRootFolderId()
   if (!rootFolderId) return NextResponse.json({ error: 'Luisteren-map is niet geconfigureerd.' }, { status: 501 })

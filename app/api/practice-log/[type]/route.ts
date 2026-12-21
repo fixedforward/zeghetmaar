@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
-import { store } from '@/app/lib/store'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { isValidIsoDate, isPracticeLogType } from '@/app/lib/practiceLog'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ type: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const { type } = await params
   if (!isPracticeLogType(type)) {
@@ -22,8 +22,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ typ
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ type: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const { type } = await params
   if (!isPracticeLogType(type)) {
@@ -51,8 +52,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ typ
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ type: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Login om feature te gebruiken.' }, { status: 401 })
+  const current = await requireUserAsync()
+  if (current.response) return current.response
+  const { store } = current
 
   const { type } = await params
   if (!isPracticeLogType(type)) {

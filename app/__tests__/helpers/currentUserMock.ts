@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
-import { FORBIDDEN_MESSAGE, UNAUTHORIZED_MESSAGE, type CurrentUser } from '../../lib/currentUser'
+import type { CurrentUser } from '../../lib/currentUser'
 import type { AppUser, UserStore } from '../../lib/store/types'
+
+// The route tests mock currentUser.ts, so its message constants can't be imported here.
+const UNAUTHORIZED_MESSAGE = 'Login om feature te gebruiken.'
+const FORBIDDEN_MESSAGE = 'Je hebt geen toegang.'
 
 type PartialUserStore = { [K in keyof UserStore]?: Partial<UserStore[K]> }
 

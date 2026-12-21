@@ -391,11 +391,8 @@ export function createGlobalMongoStore(getDbAsync: GetDbAsync): GlobalStore {
   }
 }
 
-export function createMongoStore(getDbAsync: GetDbAsync, userId: string | (() => Promise<string>)): UserStore {
-  const scopeAsync: ScopeAsync = async () => ({
-    db: await getDbAsync(),
-    userId: typeof userId === 'string' ? userId : await userId(),
-  })
+export function createMongoStore(getDbAsync: GetDbAsync, userId: string): UserStore {
+  const scopeAsync: ScopeAsync = async () => ({ db: await getDbAsync(), userId })
   const now = () => new Date().toISOString()
   const newTitleTextItem = (title: string, text: string) => {
     const createdAt = now()

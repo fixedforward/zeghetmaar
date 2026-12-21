@@ -4,15 +4,13 @@ import { Readable } from 'stream'
 import { NextRequest } from 'next/server'
 import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
-const { authMock, requireUserMock, filesListMock, filesGetMock, config } = vi.hoisted(() => ({
-  authMock: vi.fn(),
+const { requireUserMock, filesListMock, filesGetMock, config } = vi.hoisted(() => ({
   requireUserMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
   config: { database: {} as { googleListeningFolder?: { folderId: string } } },
 }))
 
-vi.mock('@/auth', () => ({ auth: authMock }))
 vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
 vi.mock('@/app/lib/store', () => ({ store: {} }))
@@ -39,7 +37,6 @@ const lessonRequest = (folderId: string, fileId?: string) =>
 describe('GET /api/luisteren/media/[id]', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
     requireUserMock.mockImplementation(async () => loggedInAs())
   })
 
@@ -112,7 +109,6 @@ describe('GET /api/luisteren/media/[id]', () => {
 describe('GET /api/luisteren/lessons/[folderId]', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
     requireUserMock.mockImplementation(async () => loggedInAs())
   })
 
@@ -180,7 +176,6 @@ describe('GET /api/luisteren/lessons/[folderId]', () => {
 describe('GET /api/luisteren/tree', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
     requireUserMock.mockImplementation(async () => loggedInAs())
     config.database = { googleListeningFolder: { folderId: 'root1' } }
   })

@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUserAsync } from '@/app/lib/currentUser'
 import { DEFAULT_MODEL, isKnownModel } from '@/app/config/models'
 import { bedrockChatAsync, createBedrockClient } from '@/app/lib/bedrockChat'
 import { getBedrockConfigAsync } from '@/app/lib/bedrockSettings'
 
 export async function POST(req: NextRequest) {
+  const currentUser = await requireUserAsync()
+  if (currentUser.response) return currentUser.response
+
   const current = await getBedrockConfigAsync()
   if (!current) {
     console.error('[/api/chat] No Bedrock key in Instellingen or aiProviders.bedrock in app/config.json.')

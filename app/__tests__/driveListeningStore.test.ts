@@ -6,9 +6,6 @@ const filesGetMock = vi.fn()
 vi.mock('../lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock } }),
 }))
-vi.mock('../lib/store', () => ({
-  store: { hardToHear: { getAllByVideoAsync: async () => ({}) } },
-}))
 
 vi.mock('../lib/config', () => ({ config: { database: { googleListeningFolder: { folderId: 'root1' } } } }))
 

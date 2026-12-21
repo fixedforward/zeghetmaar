@@ -5,9 +5,8 @@ import { NextRequest } from 'next/server'
 import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
 const {
-  authMock, requireUserMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, getRefreshTokenMock, bedrockConfigMock, bedrockChatMock, config,
+  requireUserMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, getRefreshTokenMock, bedrockConfigMock, bedrockChatMock, config,
 } = vi.hoisted(() => ({
-  authMock: vi.fn(),
   requireUserMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
@@ -20,7 +19,6 @@ const {
   config: { database: {} as { googleVocabularyFolder?: { folderId: string } } },
 }))
 
-vi.mock('@/auth', () => ({ auth: authMock }))
 vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
 vi.mock('@/app/lib/store', () => ({ store: { settings: { getGoogleRefreshTokenAsync: getRefreshTokenMock } } }))
@@ -51,7 +49,6 @@ function postForm(handler: (req: NextRequest) => Promise<Response>, fields: Reco
 
 beforeEach(() => {
   vi.resetAllMocks()
-  authMock.mockResolvedValue({ user: { email: TEST_USER.email } })
   requireUserMock.mockImplementation(async () => loggedInAs())
   config.database = { googleVocabularyFolder: { folderId: 'root' } }
 })
