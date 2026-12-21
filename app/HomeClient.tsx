@@ -50,7 +50,7 @@ export default function HomeClient() {
   const [activeModel, setActiveModel] = useState(DEFAULT_MODEL)
   const [authError, setAuthError] = useState<string | null>(null)
   const { data: session, status } = useSession()
-  const { isAdmin } = useMe(!!session)
+  const { isAdmin, hasPassword, reloadAsync: reloadMeAsync } = useMe(!!session)
   const taaleilandenTracker = usePracticeTracker('taaleilanden', !!session)
   const afbeeldingenTracker = usePracticeTracker('afbeeldingen', !!session)
   const luisterenTracker = usePracticeTracker('luisteren', !!session)
@@ -223,7 +223,8 @@ export default function HomeClient() {
         setTheme={setTheme}
         session={session}
         isAdmin={isAdmin}
-        hasPassword={false}
+        hasPassword={hasPassword}
+        onPasswordSaved={reloadMeAsync}
         onSignIn={() => signIn('google')}
         onSignOut={() => signOut()}
         tabSettings={tabSettings}

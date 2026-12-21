@@ -6,6 +6,7 @@ import { THEME_CHOICES, type ThemeChoice } from '../lib/theme'
 import { useHealthCheck } from '../hooks/useHealthCheck'
 import { BedrockSettings } from './BedrockSettings'
 import { UsersSettings } from './UsersSettings'
+import { PasswordSettings } from './PasswordSettings'
 
 interface SessionLike {
   user?: {
@@ -22,13 +23,14 @@ type Props = ReturnType<typeof useSettingsModal> & {
   session: SessionLike | null
   isAdmin: boolean
   hasPassword: boolean
+  onPasswordSaved?: () => void
   onSignIn: () => void
   onSignOut: () => void
   tabSettings: ReturnType<typeof useTabSettings>
 }
 
 export function SettingsModal(props: Props) {
-  const { isOpen, close, activeModel, setActiveModel, theme, setTheme, session, isAdmin, onSignIn, onSignOut, tabSettings } = props
+  const { isOpen, close, activeModel, setActiveModel, theme, setTheme, session, isAdmin, hasPassword, onPasswordSaved, onSignIn, onSignOut, tabSettings } = props
   const mongoCheck = useHealthCheck('/api/health/mongo')
 
   if (!isOpen) return null
@@ -73,6 +75,8 @@ export function SettingsModal(props: Props) {
             </button>
           )}
         </div>
+
+        {session && <PasswordSettings hasPassword={hasPassword} onSaved={onPasswordSaved} />}
 
         {showAdmin && (
           <div className="space-y-2">
