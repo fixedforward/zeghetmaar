@@ -3,6 +3,8 @@ import { store } from '@/app/lib/store'
 import { UserEmailTakenError } from '@/app/lib/store/types'
 import { requireAdminAsync } from '@/app/lib/currentUser'
 import { readJsonBody } from '@/app/lib/requestBody'
+import { DRIVE_NOT_CONNECTED } from '@/app/lib/driveBucket'
+import { ensureUserFoldersAsync } from '@/app/lib/userFolders'
 import { PASSWORD_TOO_SHORT, hashPasswordAsync, isValidPassword } from '@/app/lib/password'
 
 async function usersResponseAsync(status = 200) {
@@ -23,13 +25,28 @@ export async function POST(req: NextRequest) {
   const email = typeof body.email === 'string' ? body.email.trim() : ''
   if (!email.includes('@')) return NextResponse.json({ error: 'Vul een geldig e-mailadres in.' }, { status: 400 })
 
+  if (!(await store.settings.getDriveBucketAsync())) {
+    return NextResponse.json({ error: DRIVE_NOT_CONNECTED }, { status: 503 })
+  }
+
+  let newUser
   try {
-    await store.users.addAsync(email)
+    newUser = await store.users.addAsync(email)
   } catch (err) {
     if (err instanceof UserEmailTakenError) {
       return NextResponse.json({ error: 'Dit e-mailadres heeft al toegang.' }, { status: 409 })
     }
     throw err
+  }
+
+  try {
+    await ensureUserFoldersAsync(newUser)
+  } catch (err) {
+    console.error('[/api/users] Failed to make the Drive folders:', err)
+    return NextResponse.json(
+      { error: 'Gebruiker toegevoegd, maar de Drive-mappen zijn niet gemaakt. Ze worden gemaakt zodra die gebruiker de app opent.' },
+      { status: 500 },
+    )
   }
   return usersResponseAsync(201)
 }
