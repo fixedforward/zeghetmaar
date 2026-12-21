@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
 import { DEFAULT_MODEL } from '@/app/config/models'
 import { bedrockChatAsync, createBedrockClient } from '@/app/lib/bedrockChat'
+import { aiLimitResponseAsync } from '@/app/lib/aiUsage'
 import { getBedrockConfigAsync } from '@/app/lib/bedrockSettings'
 import {
   parsePictureDescription, PICTURE_DESCRIPTION_PROMPT, PICTURE_DESCRIPTION_REQUEST, readUploadedPictureAsync,
@@ -24,6 +25,9 @@ export async function POST(req: NextRequest) {
 
   const picture = await readUploadedPictureAsync(form)
   if ('error' in picture) return NextResponse.json({ error: picture.error }, { status: picture.status })
+
+  const limited = await aiLimitResponseAsync(currentUser.user, currentUser.store)
+  if (limited) return limited
 
   try {
     const response = await bedrockChatAsync(createBedrockClient(current.bedrock), DEFAULT_MODEL, PICTURE_DESCRIPTION_PROMPT, [

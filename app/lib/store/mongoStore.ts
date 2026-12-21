@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import type { AnyBulkWriteOperation, Collection, Db, Document } from 'mongodb'
+import { MongoServerError, type AnyBulkWriteOperation, type Collection, type Db, type Document } from 'mongodb'
 import { assertValidIsoDate, type PracticeLogType } from '../practiceLog'
 import { hasTag, listeningVideoKey, normalizeTags, withoutTag } from '../storedData'
 import type { GrammarTopic, HardToHearPhrase, LanguageIsland, ListeningLink, Note, Phrase, UsefulLink } from '../../types'
@@ -33,6 +33,7 @@ const COLLECTIONS = {
   notes: 'notes',
   grammarTopics: 'grammarTopics',
   hardToHearPhrases: 'hardToHearPhrases',
+  aiUsage: 'aiUsage',
   counters: 'counters',
   settings: 'settings',
   users: 'users',
@@ -439,8 +440,15 @@ export function createMongoStore(getDbAsync: GetDbAsync, userId: string): UserSt
     ),
     hardToHear: createHardToHearStore(scopeAsync),
     aiUsage: {
-      tryUseAsync: async () => {
-        throw new Error('Not implemented')
+      tryUseAsync: async (date, limit) => {
+        const { db, userId } = await scopeAsync()
+        try {
+          await db.collection(COLLECTIONS.aiUsage).updateOne({ userId, date, count: { $lt: limit } }, { $inc: { count: 1 } }, { upsert: true })
+          return true
+        } catch (err) {
+          if (err instanceof MongoServerError && err.code === 11000) return false
+          throw err
+        }
       },
     },
   }
@@ -450,5 +458,6 @@ export async function ensureMongoIndexesAsync(db: Db): Promise<void> {
   await db.collection(COLLECTIONS.phrases).createIndex({ userId: 1, normalizedWord: 1 }, { unique: true })
   await db.collection(COLLECTIONS.practiceDays).createIndex({ userId: 1, type: 1, date: 1 }, { unique: true })
   await db.collection(COLLECTIONS.hardToHearPhrases).createIndex({ userId: 1, videoKey: 1, seconds: 1 })
+  await db.collection(COLLECTIONS.aiUsage).createIndex({ userId: 1, date: 1 }, { unique: true })
   await db.collection(COLLECTIONS.users).createIndex({ email: 1 }, { unique: true })
 }

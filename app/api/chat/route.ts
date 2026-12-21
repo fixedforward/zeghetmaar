@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
 import { DEFAULT_MODEL, isKnownModel } from '@/app/config/models'
 import { bedrockChatAsync, createBedrockClient } from '@/app/lib/bedrockChat'
+import { aiLimitResponseAsync } from '@/app/lib/aiUsage'
 import { getBedrockConfigAsync } from '@/app/lib/bedrockSettings'
 
 export async function POST(req: NextRequest) {
@@ -26,6 +27,9 @@ export async function POST(req: NextRequest) {
   if (!prompt) {
     return NextResponse.json({ error: 'Prompt is required.' }, { status: 400 })
   }
+
+  const limited = await aiLimitResponseAsync(currentUser.user, currentUser.store)
+  if (limited) return limited
 
   const selectedModel = model && isKnownModel(model) ? model : DEFAULT_MODEL
   try {
