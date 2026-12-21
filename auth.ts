@@ -20,7 +20,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     signIn({ profile }) {
-      return config.auth.oauth2Providers.google.allowedEmails.includes(profile?.email ?? '')
+      return profile?.email?.toLowerCase() === config.auth.adminEmail.trim().toLowerCase()
     },
   },
   events: {

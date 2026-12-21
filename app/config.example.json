@@ -36,11 +36,11 @@
   },
   "auth": {
     "nextAuthSecret": "<long-random-string>",
+    "adminEmail": "you@example.com",
     "oauth2Providers": {
       "google": {
         "clientId": "....apps.googleusercontent.com",
-        "clientSecret": "GOCSPX-...",
-        "allowedEmails": ["you@example.com"]
+        "clientSecret": "GOCSPX-..."
       },
       "yahoo": {
         "_comment": "not implemented",

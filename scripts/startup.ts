@@ -3,8 +3,9 @@
  * Usage:  tsx scripts/startup.ts dev | start
  */
 import { spawn } from 'child_process'
+import { config } from '../app/lib/config'
 import { closeMongoAsync, getMongoDbAsync } from '../app/lib/mongoClient'
-import { ensureMongoIndexesAsync } from '../app/lib/store/mongoStore'
+import { migrateToUsersAsync } from '../app/lib/store/migrateToUsers'
 
 const mode = process.argv[2] ?? 'dev'
 
@@ -18,7 +19,10 @@ async function checkMongoAsync() {
   try {
     const db = await getMongoDbAsync()
     await db.command({ ping: 1 })
-    await ensureMongoIndexesAsync(db)
+    // Also creates the indexes.
+    const { tagged } = await migrateToUsersAsync(db, config.auth.adminEmail)
+    const counts = Object.entries(tagged).filter(([, count]) => count > 0).map(([name, count]) => `${name} ${count}`)
+    console.log(counts.length > 0 ? `[startup] Gave the admin user's id to: ${counts.join(', ')}` : '[startup] No documents to give a userId.')
     await closeMongoAsync()
     console.log('[startup] MongoDB check passed.')
   } catch (err) {

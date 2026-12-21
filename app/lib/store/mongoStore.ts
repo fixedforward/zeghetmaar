@@ -39,6 +39,7 @@ const COLLECTIONS = {
 
 type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS]
 type GetDbAsync = () => Promise<Db>
+type ScopeAsync = () => Promise<{ db: Db; userId: string }>
 type Fields = Record<string, unknown>
 type Sort = Record<string, 1 | -1>
 
@@ -46,6 +47,17 @@ interface ItemDoc extends Document {
   _id: string
   seq: number
 }
+
+export const USER_COLLECTIONS = [
+  COLLECTIONS.phrases,
+  COLLECTIONS.practiceDays,
+  COLLECTIONS.listeningLinks,
+  COLLECTIONS.languageIslands,
+  COLLECTIONS.usefulLinks,
+  COLLECTIONS.notes,
+  COLLECTIONS.grammarTopics,
+  COLLECTIONS.hardToHearPhrases,
+] as const
 
 const PHRASE_ORDER: Sort = { updatedAt: -1, seq: 1 }
 const NEWEST_FIRST: Sort = { seq: -1 }
@@ -84,26 +96,33 @@ function hasUpdate(update: ReturnType<typeof toUpdate>): boolean {
 }
 
 function toItem<T>(doc: ItemDoc): T {
-  const { _id, seq: _seq, videoKey: _videoKey, ...rest } = doc
+  const { _id, seq: _seq, userId: _userId, videoKey: _videoKey, ...rest } = doc
   return { id: _id, ...rest } as T
 }
 
-async function insertItemAsync<T>(db: Db, name: CollectionName, id: string, fields: Fields, extra: Fields = {}): Promise<T> {
+async function insertItemAsync<T>(
+  { db, userId }: { db: Db; userId: string },
+  name: CollectionName,
+  id: string,
+  fields: Fields,
+  extra: Fields = {},
+): Promise<T> {
   const seq = await nextSeqAsync(db, name)
-  await itemCollection(db, name).insertOne({ _id: id, ...stripUndefined(fields), ...extra, seq })
+  await itemCollection(db, name).insertOne({ _id: id, ...stripUndefined(fields), ...extra, userId, seq })
   return { id, ...stripUndefined(fields) } as T
 }
 
-function createPhraseStore(getDbAsync: GetDbAsync): PhraseStore {
+function createPhraseStore(scopeAsync: ScopeAsync): PhraseStore {
   async function getAllAsync(): Promise<Phrase[]> {
-    const db = await getDbAsync()
-    const docs = await itemCollection(db, COLLECTIONS.phrases).find().sort(PHRASE_ORDER).toArray()
+    const { db, userId } = await scopeAsync()
+    const docs = await itemCollection(db, COLLECTIONS.phrases).find({ userId }).sort(PHRASE_ORDER).toArray()
     return docs.map(doc => toItem<Phrase>(doc))
   }
 
   async function findByNormalizedWordAsync(normalizedWord: string, excludeId?: string): Promise<Phrase | null> {
-    const db = await getDbAsync()
+    const { db, userId } = await scopeAsync()
     const doc = await itemCollection(db, COLLECTIONS.phrases).findOne({
+      userId,
       normalizedWord,
       ...(excludeId !== undefined && { _id: { $ne: excludeId } }),
     })
@@ -111,36 +130,35 @@ function createPhraseStore(getDbAsync: GetDbAsync): PhraseStore {
   }
 
   async function insertAsync(doc: Omit<Phrase, 'id'>): Promise<Phrase> {
-    const db = await getDbAsync()
-    return insertItemAsync<Phrase>(db, COLLECTIONS.phrases, randomUUID(), doc)
+    return insertItemAsync<Phrase>(await scopeAsync(), COLLECTIONS.phrases, randomUUID(), doc)
   }
 
   async function updateAsync(id: string, update: Partial<Omit<Phrase, 'id'>>): Promise<Phrase | null> {
-    const db = await getDbAsync()
+    const { db, userId } = await scopeAsync()
     const phrases = itemCollection(db, COLLECTIONS.phrases)
     const mongoUpdate = toUpdate(update)
     const doc = hasUpdate(mongoUpdate)
-      ? await phrases.findOneAndUpdate({ _id: id }, mongoUpdate, { returnDocument: 'after' })
-      : await phrases.findOne({ _id: id })
+      ? await phrases.findOneAndUpdate({ _id: id, userId }, mongoUpdate, { returnDocument: 'after' })
+      : await phrases.findOne({ _id: id, userId })
     return doc ? toItem<Phrase>(doc) : null
   }
 
   async function deleteAsync(id: string): Promise<Phrase | null> {
-    const db = await getDbAsync()
-    const doc = await itemCollection(db, COLLECTIONS.phrases).findOneAndDelete({ _id: id })
+    const { db, userId } = await scopeAsync()
+    const doc = await itemCollection(db, COLLECTIONS.phrases).findOneAndDelete({ _id: id, userId })
     return doc ? toItem<Phrase>(doc) : null
   }
 
   async function changeTagAsync(tag: string, newTagsFor: (tags: string[]) => string[]): Promise<number> {
-    const db = await getDbAsync()
+    const { db, userId } = await scopeAsync()
     const phrases = itemCollection(db, COLLECTIONS.phrases)
-    const docs = await phrases.find({ tags: { $exists: true } }).toArray()
+    const docs = await phrases.find({ userId, tags: { $exists: true } }).toArray()
     const now = new Date().toISOString()
     const operations: AnyBulkWriteOperation<ItemDoc>[] = docs
       .filter(doc => hasTag(doc.tags, tag))
       .map(doc => {
         const tags = newTagsFor(doc.tags)
-        return { updateOne: { filter: { _id: doc._id }, update: toUpdate({ tags: tags.length > 0 ? tags : undefined, updatedAt: now }) } }
+        return { updateOne: { filter: { _id: doc._id, userId }, update: toUpdate({ tags: tags.length > 0 ? tags : undefined, updatedAt: now }) } }
       })
     if (operations.length > 0) await phrases.bulkWrite(operations)
     return operations.length
@@ -158,24 +176,24 @@ function createPhraseStore(getDbAsync: GetDbAsync): PhraseStore {
   }
 }
 
-function createPracticeLogStore(getDbAsync: GetDbAsync): PracticeLogStore {
+function createPracticeLogStore(scopeAsync: ScopeAsync): PracticeLogStore {
   async function getDatesAsync(type: PracticeLogType): Promise<string[]> {
-    const db = await getDbAsync()
-    const docs = await db.collection(COLLECTIONS.practiceDays).find({ type }).sort({ date: 1 }).toArray()
+    const { db, userId } = await scopeAsync()
+    const docs = await db.collection(COLLECTIONS.practiceDays).find({ userId, type }).sort({ date: 1 }).toArray()
     return docs.map(doc => doc.date as string)
   }
 
   async function markDateAsync(type: PracticeLogType, date: string): Promise<string[]> {
     assertValidIsoDate(date)
-    const db = await getDbAsync()
-    await db.collection(COLLECTIONS.practiceDays).updateOne({ type, date }, { $setOnInsert: { type, date } }, { upsert: true })
+    const { db, userId } = await scopeAsync()
+    await db.collection(COLLECTIONS.practiceDays).updateOne({ userId, type, date }, { $setOnInsert: { userId, type, date } }, { upsert: true })
     return getDatesAsync(type)
   }
 
   async function unmarkDateAsync(type: PracticeLogType, date: string): Promise<string[]> {
     assertValidIsoDate(date)
-    const db = await getDbAsync()
-    await db.collection(COLLECTIONS.practiceDays).deleteOne({ type, date })
+    const { db, userId } = await scopeAsync()
+    await db.collection(COLLECTIONS.practiceDays).deleteOne({ userId, type, date })
     return getDatesAsync(type)
   }
 
@@ -183,65 +201,66 @@ function createPracticeLogStore(getDbAsync: GetDbAsync): PracticeLogStore {
 }
 
 function createListStore<TItem, TUpdate extends object, TAddArgs extends unknown[]>(
-  getDbAsync: GetDbAsync,
+  scopeAsync: ScopeAsync,
   name: CollectionName,
   order: Sort,
   newItem: (...args: TAddArgs) => Fields & { id: string },
   updateFields: (update: TUpdate) => Fields = update => ({ ...update } as Fields),
 ): ListStore<TItem, TUpdate, TAddArgs> {
   async function getAllAsync(): Promise<TItem[]> {
-    const db = await getDbAsync()
-    const docs = await itemCollection(db, name).find().sort(order).toArray()
+    const scope = await scopeAsync()
+    const docs = await itemCollection(scope.db, name).find({ userId: scope.userId }).sort(order).toArray()
     return docs.map(doc => toItem<TItem>(doc))
   }
 
   return {
     getAllAsync,
     async addAsync(...args) {
-      const db = await getDbAsync()
+      const scope = await scopeAsync()
       const { id, ...fields } = newItem(...args)
-      await insertItemAsync(db, name, id, fields)
+      await insertItemAsync(scope, name, id, fields)
       return getAllAsync()
     },
     async updateAsync(id, update) {
-      const db = await getDbAsync()
+      const scope = await scopeAsync()
       const mongoUpdate = toUpdate(updateFields(update))
-      if (hasUpdate(mongoUpdate)) await itemCollection(db, name).updateOne({ _id: id }, mongoUpdate)
+      if (hasUpdate(mongoUpdate)) await itemCollection(scope.db, name).updateOne({ _id: id, userId: scope.userId }, mongoUpdate)
       return getAllAsync()
     },
     async deleteAsync(id) {
-      const db = await getDbAsync()
-      await itemCollection(db, name).deleteOne({ _id: id })
+      const scope = await scopeAsync()
+      await itemCollection(scope.db, name).deleteOne({ _id: id, userId: scope.userId })
       return getAllAsync()
     },
   }
 }
 
-function createHardToHearStore(getDbAsync: GetDbAsync): HardToHearStore {
+function createHardToHearStore(scopeAsync: ScopeAsync): HardToHearStore {
   async function getForVideoAsync(videoName: string): Promise<HardToHearPhrase[]> {
-    const db = await getDbAsync()
+    const { db, userId } = await scopeAsync()
     const docs = await itemCollection(db, COLLECTIONS.hardToHearPhrases)
-      .find({ videoKey: listeningVideoKey(videoName) })
+      .find({ userId, videoKey: listeningVideoKey(videoName) })
       .sort(HARD_TO_HEAR_ORDER)
       .toArray()
     return docs.map(doc => toItem<HardToHearPhrase>(doc))
   }
 
   async function getAllByVideoAsync(): Promise<Record<string, HardToHearPhrase[]>> {
-    const db = await getDbAsync()
-    const docs = await itemCollection(db, COLLECTIONS.hardToHearPhrases).find().sort(HARD_TO_HEAR_ORDER).toArray()
+    const { db, userId } = await scopeAsync()
+    const docs = await itemCollection(db, COLLECTIONS.hardToHearPhrases).find({ userId }).sort(HARD_TO_HEAR_ORDER).toArray()
     const byVideo: Record<string, HardToHearPhrase[]> = {}
     for (const doc of docs) (byVideo[doc.videoKey] ??= []).push(toItem<HardToHearPhrase>(doc))
     return byVideo
   }
 
   async function addAsync(videoName: string, text: string, seconds: number, endSeconds?: number): Promise<HardToHearPhrase[]> {
-    const db = await getDbAsync()
+    const scope = await scopeAsync()
+    const { db, userId } = scope
     const videoKey = listeningVideoKey(videoName)
-    const existing = await itemCollection(db, COLLECTIONS.hardToHearPhrases).findOne({ videoKey, text, seconds })
+    const existing = await itemCollection(db, COLLECTIONS.hardToHearPhrases).findOne({ userId, videoKey, text, seconds })
     if (!existing) {
       await insertItemAsync(
-        db,
+        scope,
         COLLECTIONS.hardToHearPhrases,
         randomUUID(),
         { text, seconds, endSeconds, createdAt: new Date().toISOString() },
@@ -252,8 +271,8 @@ function createHardToHearStore(getDbAsync: GetDbAsync): HardToHearStore {
   }
 
   async function deleteAsync(videoName: string, id: string): Promise<HardToHearPhrase[]> {
-    const db = await getDbAsync()
-    await itemCollection(db, COLLECTIONS.hardToHearPhrases).deleteOne({ _id: id, videoKey: listeningVideoKey(videoName) })
+    const { db, userId } = await scopeAsync()
+    await itemCollection(db, COLLECTIONS.hardToHearPhrases).deleteOne({ _id: id, userId, videoKey: listeningVideoKey(videoName) })
     return getForVideoAsync(videoName)
   }
 
@@ -372,7 +391,11 @@ export function createGlobalMongoStore(getDbAsync: GetDbAsync): GlobalStore {
   }
 }
 
-export function createMongoStore(getDbAsync: GetDbAsync, userId: string): UserStore {
+export function createMongoStore(getDbAsync: GetDbAsync, userId: string | (() => Promise<string>)): UserStore {
+  const scopeAsync: ScopeAsync = async () => ({
+    db: await getDbAsync(),
+    userId: typeof userId === 'string' ? userId : await userId(),
+  })
   const now = () => new Date().toISOString()
   const newTitleTextItem = (title: string, text: string) => {
     const createdAt = now()
@@ -381,40 +404,40 @@ export function createMongoStore(getDbAsync: GetDbAsync, userId: string): UserSt
   const withUpdatedAt = (update: NoteUpdate): Fields => ({ ...update, updatedAt: now() })
 
   return {
-    phrases: createPhraseStore(getDbAsync),
-    practiceLog: createPracticeLogStore(getDbAsync),
+    phrases: createPhraseStore(scopeAsync),
+    practiceLog: createPracticeLogStore(scopeAsync),
     listeningLinks: createListStore<ListeningLink, ListeningLinkUpdate, [title: string, url: string]>(
-      getDbAsync,
+      scopeAsync,
       COLLECTIONS.listeningLinks,
       NEWEST_FIRST,
       (title, url) => ({ id: randomUUID(), title, url, createdAt: now() }),
       update => ({ ...update, ...(update.positionSeconds === null && { positionSeconds: undefined }) }),
     ),
     languageIslands: createListStore<LanguageIsland, LanguageIslandUpdate, [english: string, options?: string[]]>(
-      getDbAsync,
+      scopeAsync,
       COLLECTIONS.languageIslands,
       NEWEST_FIRST,
       (english, options = []) => ({ id: randomUUID(), english, options, createdAt: now() }),
     ),
     usefulLinks: createListStore<UsefulLink, UsefulLinkUpdate, [title: string, url: string]>(
-      getDbAsync,
+      scopeAsync,
       COLLECTIONS.usefulLinks,
       OLDEST_FIRST,
       (title, url) => ({ id: randomUUID(), title, url, createdAt: now() }),
     ),
     notes: createListStore<Note, NoteUpdate, [title: string, text: string]>(
-      getDbAsync, COLLECTIONS.notes, NEWEST_FIRST, newTitleTextItem, withUpdatedAt,
+      scopeAsync, COLLECTIONS.notes, NEWEST_FIRST, newTitleTextItem, withUpdatedAt,
     ),
     grammarTopics: createListStore<GrammarTopic, NoteUpdate, [title: string, text: string]>(
-      getDbAsync, COLLECTIONS.grammarTopics, NEWEST_FIRST, newTitleTextItem, withUpdatedAt,
+      scopeAsync, COLLECTIONS.grammarTopics, NEWEST_FIRST, newTitleTextItem, withUpdatedAt,
     ),
-    hardToHear: createHardToHearStore(getDbAsync),
+    hardToHear: createHardToHearStore(scopeAsync),
   }
 }
 
 export async function ensureMongoIndexesAsync(db: Db): Promise<void> {
-  await db.collection(COLLECTIONS.phrases).createIndex({ normalizedWord: 1 }, { unique: true })
-  await db.collection(COLLECTIONS.practiceDays).createIndex({ type: 1, date: 1 }, { unique: true })
-  await db.collection(COLLECTIONS.hardToHearPhrases).createIndex({ videoKey: 1, seconds: 1 })
+  await db.collection(COLLECTIONS.phrases).createIndex({ userId: 1, normalizedWord: 1 }, { unique: true })
+  await db.collection(COLLECTIONS.practiceDays).createIndex({ userId: 1, type: 1, date: 1 }, { unique: true })
+  await db.collection(COLLECTIONS.hardToHearPhrases).createIndex({ userId: 1, videoKey: 1, seconds: 1 })
   await db.collection(COLLECTIONS.users).createIndex({ email: 1 }, { unique: true })
 }

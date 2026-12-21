@@ -31,7 +31,6 @@ export interface AppConfig {
       google: {
         clientId: string
         clientSecret: string
-        allowedEmails: string[]
       }
     }
   }
@@ -57,13 +56,13 @@ export function validateConfig(raw: Record<string, unknown>): AppConfig {
     missing.push('auth')
   } else {
     if (!auth.nextAuthSecret) missing.push('auth.nextAuthSecret')
+    if (typeof auth.adminEmail !== 'string' || auth.adminEmail.trim() === '') missing.push('auth.adminEmail')
     const google = (auth.oauth2Providers as Record<string, unknown> | undefined)?.google as Record<string, unknown> | undefined
     if (!google) {
       missing.push('auth.oauth2Providers.google')
     } else {
       if (!google.clientId) missing.push('auth.oauth2Providers.google.clientId')
       if (!google.clientSecret) missing.push('auth.oauth2Providers.google.clientSecret')
-      if (!Array.isArray(google.allowedEmails) || google.allowedEmails.length === 0) missing.push('auth.oauth2Providers.google.allowedEmails')
     }
   }
 
@@ -76,7 +75,10 @@ export function validateConfig(raw: Record<string, unknown>): AppConfig {
     mongodb: { uri: mongo!.uri as string, dbName: (mongo!.dbName as string | undefined) || 'zeghetmaar' },
   } as AppConfig['database']
 
-  return { ...raw, database } as unknown as AppConfig
+  const { allowedEmails: _allowedEmails, ...google } = (auth!.oauth2Providers as { google: Record<string, unknown> }).google
+  const authConfig = { ...auth, oauth2Providers: { ...(auth!.oauth2Providers as object), google } }
+
+  return { ...raw, database, auth: authConfig } as unknown as AppConfig
 }
 
 function loadConfig(): AppConfig {
