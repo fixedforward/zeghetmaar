@@ -2,10 +2,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Readable } from 'stream'
 import { NextRequest } from 'next/server'
-import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
+import { loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
 const {
-  requireUserMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, getRefreshTokenMock, bedrockConfigMock, bedrockChatMock, config,
+  requireUserMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, userClientTokenMock, getBucketMock, bedrockConfigMock, bedrockChatMock, config,
 } = vi.hoisted(() => ({
   requireUserMock: vi.fn(),
   filesListMock: vi.fn(),
@@ -13,7 +13,8 @@ const {
   filesUpdateMock: vi.fn(),
   userFilesCreateMock: vi.fn(),
   userFilesUpdateMock: vi.fn(),
-  getRefreshTokenMock: vi.fn(),
+  userClientTokenMock: vi.fn(),
+  getBucketMock: vi.fn(),
   bedrockConfigMock: vi.fn(),
   bedrockChatMock: vi.fn(),
   config: { database: {} as { googleVocabularyFolder?: { folderId: string } } },
@@ -21,10 +22,13 @@ const {
 
 vi.mock('@/app/lib/currentUser', () => ({ requireUserAsync: requireUserMock }))
 vi.mock('@/app/lib/config', () => ({ config }))
-vi.mock('@/app/lib/store', () => ({ store: { settings: { getGoogleRefreshTokenAsync: getRefreshTokenMock } } }))
+vi.mock('@/app/lib/store', () => ({ store: { settings: { getDriveBucketAsync: getBucketMock } } }))
 vi.mock('@/app/lib/driveClient', () => ({
   getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock, update: filesUpdateMock } }),
-  getUserDriveClient: () => ({ files: { create: userFilesCreateMock, update: userFilesUpdateMock } }),
+  getUserDriveClient: (token: string) => {
+    userClientTokenMock(token)
+    return { files: { create: userFilesCreateMock, update: userFilesUpdateMock } }
+  },
 }))
 vi.mock('@/app/lib/bedrockSettings', () => ({ getBedrockConfigAsync: bedrockConfigMock }))
 vi.mock('@/app/lib/bedrockChat', () => ({ bedrockChatAsync: bedrockChatMock, createBedrockClient: () => ({}) }))
@@ -34,6 +38,9 @@ import { POST as describePicture } from '../api/vocabulary/describe/route'
 import { GET as getImage, DELETE as deleteImage, PUT as putImageText } from '../api/vocabulary/image/[id]/route'
 import { GET as getText } from '../api/vocabulary/text/[id]/route'
 import { GET as getFolder } from '../api/vocabulary/folder/route'
+
+const DRIVE_NOT_CONNECTED = 'Drive is niet gekoppeld. Vraag de beheerder om Drive te koppelen.'
+const BUCKET = { email: 'bucket@example.com', refreshToken: 'bucket-token' }
 
 const withId = (handler: typeof getImage | typeof deleteImage, id: string) =>
   handler(new NextRequest(`http://localhost/api/vocabulary/x/${id}`), { params: Promise.resolve({ id }) })
@@ -75,7 +82,7 @@ const expectNoDriveOrAiCalls = () => {
   expect(filesUpdateMock).not.toHaveBeenCalled()
   expect(userFilesCreateMock).not.toHaveBeenCalled()
   expect(userFilesUpdateMock).not.toHaveBeenCalled()
-  expect(getRefreshTokenMock).not.toHaveBeenCalled()
+  expect(getBucketMock).not.toHaveBeenCalled()
   expect(bedrockChatMock).not.toHaveBeenCalled()
 }
 
@@ -200,7 +207,7 @@ describe('PUT /api/vocabulary/image/[id]', () => {
     filesListMock.mockImplementation(({ q }: { q: string }) => Promise.resolve({ data: { files: q.startsWith("'root'")
       ? [{ id: 'f1', name: 'Keuken', mimeType: 'application/vnd.google-apps.folder' }]
       : [{ id: VALID_ID, name: 'pan.jpg', mimeType: 'image/jpeg' }, { id: 'txt1', name: 'pan.txt', mimeType: 'text/plain' }] } }))
-    getRefreshTokenMock.mockResolvedValue('refresh-1')
+    getBucketMock.mockResolvedValue(BUCKET)
     userFilesUpdateMock.mockResolvedValue({ data: { id: 'txt1' } })
   })
 
@@ -227,12 +234,23 @@ describe('PUT /api/vocabulary/image/[id]', () => {
     expect(userFilesUpdateMock).not.toHaveBeenCalled()
   })
 
-  it('asks to log in again without a refresh token, or when Google refuses it', async () => {
-    getRefreshTokenMock.mockResolvedValueOnce(null)
-    expect((await put(VALID_ID, { text: 'x' })).status).toBe(403)
+  it('saves with the Drive bucket token', async () => {
+    await put(VALID_ID, { text: 'x' })
+
+    expect(userClientTokenMock).toHaveBeenCalledWith(BUCKET.refreshToken)
+  })
+
+  it('answers 503 when Drive is not connected, or when Google refuses the bucket token', async () => {
+    getBucketMock.mockResolvedValueOnce(null)
+    const notConnected = await put(VALID_ID, { text: 'x' })
+    expect(notConnected.status).toBe(503)
+    expect((await notConnected.json()).error).toBe(DRIVE_NOT_CONNECTED)
+    expect(userFilesUpdateMock).not.toHaveBeenCalled()
 
     userFilesUpdateMock.mockRejectedValue({ response: { data: { error: 'invalid_grant' } } })
-    expect((await put(VALID_ID, { text: 'x' })).status).toBe(403)
+    const revoked = await put(VALID_ID, { text: 'x' })
+    expect(revoked.status).toBe(503)
+    expect((await revoked.json()).error).toBe(DRIVE_NOT_CONNECTED)
   })
 
   it('returns 500 when Drive fails', async () => {
@@ -267,7 +285,7 @@ describe('POST /api/vocabulary', () => {
     filesListMock.mockImplementation(({ q }: { q: string }) => Promise.resolve({ data: { files: q.startsWith("'root'")
       ? [{ id: 'f1', name: 'Keuken', mimeType: 'application/vnd.google-apps.folder' }]
       : [{ id: 'p1', name: 'pan.jpg', mimeType: 'image/jpeg' }] } }))
-    getRefreshTokenMock.mockResolvedValue('refresh-1')
+    getBucketMock.mockResolvedValue(BUCKET)
     userFilesCreateMock.mockResolvedValue({ data: { id: 'new' } })
   })
 
@@ -275,7 +293,6 @@ describe('POST /api/vocabulary', () => {
     const res = await postForm(addPicture, fields)
 
     expect(res.status).toBe(200)
-    expect(getRefreshTokenMock).toHaveBeenCalledWith(TEST_USER.email)
     expect(userFilesCreateMock.mock.calls.map(([args]) => args.requestBody.name)).toEqual(['kom.jpg', 'kom.txt'])
   })
 
@@ -302,14 +319,23 @@ describe('POST /api/vocabulary', () => {
     expect((await res.json()).error).toContain('pan')
   })
 
-  it('asks to log in again without a refresh token, or when Google refuses it', async () => {
-    getRefreshTokenMock.mockResolvedValueOnce(null)
-    expect((await postForm(addPicture, fields)).status).toBe(403)
+  it('saves with the Drive bucket token', async () => {
+    await postForm(addPicture, fields)
+
+    expect(userClientTokenMock).toHaveBeenCalledWith(BUCKET.refreshToken)
+  })
+
+  it('answers 503 when Drive is not connected, or when Google refuses the bucket token', async () => {
+    getBucketMock.mockResolvedValueOnce(null)
+    const notConnected = await postForm(addPicture, fields)
+    expect(notConnected.status).toBe(503)
+    expect((await notConnected.json()).error).toBe(DRIVE_NOT_CONNECTED)
+    expect(userFilesCreateMock).not.toHaveBeenCalled()
 
     userFilesCreateMock.mockRejectedValue({ response: { data: { error: 'invalid_grant' } } })
-    const res = await postForm(addPicture, fields)
-    expect(res.status).toBe(403)
-    expect((await res.json()).error).toContain('Log uit en weer in')
+    const revoked = await postForm(addPicture, fields)
+    expect(revoked.status).toBe(503)
+    expect((await revoked.json()).error).toBe(DRIVE_NOT_CONNECTED)
   })
 
   it('returns 500 when Drive fails', async () => {

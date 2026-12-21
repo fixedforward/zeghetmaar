@@ -8,6 +8,7 @@ import {
   type GlobalStore,
   type AppUser,
   type BedrockSettings,
+  type DriveBucket,
   type HardToHearStore,
   type LanguageIslandUpdate,
   type ListeningLinkUpdate,
@@ -310,7 +311,18 @@ function createSettingsStore(getDbAsync: GetDbAsync): SettingsStore {
     await (await googleTokensAsync()).replaceOne({ _id: googleTokenId(email) }, { refreshToken }, { upsert: true })
   }
 
-  return { getBedrockAsync, setBedrockAsync, clearBedrockAsync, getGoogleRefreshTokenAsync, setGoogleRefreshTokenAsync }
+  async function getDriveBucketAsync(): Promise<DriveBucket | null> {
+    throw new Error('Not implemented')
+  }
+
+  async function setDriveBucketAsync(_bucket: DriveBucket): Promise<void> {
+    throw new Error('Not implemented')
+  }
+
+  return {
+    getBedrockAsync, setBedrockAsync, clearBedrockAsync, getGoogleRefreshTokenAsync, setGoogleRefreshTokenAsync,
+    getDriveBucketAsync, setDriveBucketAsync,
+  }
 }
 
 interface UserDoc extends Document {

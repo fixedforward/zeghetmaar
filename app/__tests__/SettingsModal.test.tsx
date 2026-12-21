@@ -4,6 +4,7 @@ import { SettingsModal } from '../components/SettingsModal'
 import { TAB_GROUPS } from '../config/tabs'
 
 vi.mock('../components/BedrockSettings', () => ({ BedrockSettings: () => <p>Amazon Bedrock</p> }))
+vi.mock('../components/DriveSettings', () => ({ DriveSettings: () => <p>Google Drive</p> }))
 vi.mock('../components/UsersSettings', () => ({ UsersSettings: () => <p>Gebruikers</p> }))
 vi.mock('../components/PasswordSettings', () => ({
   PasswordSettings: ({ hasPassword }: { hasPassword: boolean }) => <p>{hasPassword ? 'Wachtwoord wijzigen' : 'Wachtwoord instellen'}</p>,
@@ -60,10 +61,11 @@ describe('SettingsModal', () => {
     expect((screen.getByRole('button', { name: 'Luisteren omhoog' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('shows Gebruikers, Amazon Bedrock and Database to a logged-in admin', () => {
+  it('shows Gebruikers, Google Drive, Amazon Bedrock and Database to a logged-in admin', () => {
     renderModal({ session: { user: { name: 'Ann' } }, isAdmin: true })
 
     expect(screen.getByText('Gebruikers')).toBeTruthy()
+    expect(screen.getByText('Google Drive')).toBeTruthy()
     expect(screen.getByText('Amazon Bedrock')).toBeTruthy()
     expect(screen.getByText('Database')).toBeTruthy()
   })
@@ -72,10 +74,11 @@ describe('SettingsModal', () => {
     ['a logged-in user who is not an admin', { session: { user: { name: 'Ann' } }, isAdmin: false }],
     ['no session', { session: null, isAdmin: false }],
     ['an admin flag without a session', { session: null, isAdmin: true }],
-  ])('hides Gebruikers, Amazon Bedrock and Database for %s', (_, options) => {
+  ])('hides Gebruikers, Google Drive, Amazon Bedrock and Database for %s', (_, options) => {
     renderModal(options)
 
     expect(screen.queryByText('Gebruikers')).toBeNull()
+    expect(screen.queryByText('Google Drive')).toBeNull()
     expect(screen.queryByText('Amazon Bedrock')).toBeNull()
     expect(screen.queryByText('Database')).toBeNull()
   })

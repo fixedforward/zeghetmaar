@@ -62,6 +62,11 @@ export interface HardToHearStore {
   deleteAsync(videoName: string, id: string): Promise<HardToHearPhrase[]>
 }
 
+export interface DriveBucket {
+  email: string
+  refreshToken: string
+}
+
 export interface BedrockSettings {
   apiKey: string
   region: string
@@ -75,6 +80,9 @@ export interface SettingsStore {
   // From my last Google login, to write to my Drive as me: the service account has no storage.
   getGoogleRefreshTokenAsync(email: string): Promise<string | null>
   setGoogleRefreshTokenAsync(email: string, refreshToken: string): Promise<void>
+  // The account that owns the user folders, connected once by the admin; every Drive write uses its token.
+  getDriveBucketAsync(): Promise<DriveBucket | null>
+  setDriveBucketAsync(bucket: DriveBucket): Promise<void>
 }
 
 export interface UserDriveFolders {
