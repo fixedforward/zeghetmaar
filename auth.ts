@@ -1,7 +1,9 @@
 import NextAuth from 'next-auth'
+import Credentials from 'next-auth/providers/credentials'
 import Google from 'next-auth/providers/google'
 import { config } from '@/app/lib/config'
 import { isAllowedSignInAsync } from '@/app/lib/currentUser'
+import { checkPasswordLoginAsync } from '@/app/lib/passwordLogin'
 import { GOOGLE_DRIVE_SCOPE, saveGoogleRefreshTokenAsync } from '@/app/lib/googleDriveAuth'
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -18,9 +20,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         params: { scope: `openid email profile ${GOOGLE_DRIVE_SCOPE}`, access_type: 'offline', prompt: 'consent' },
       },
     }),
+    Credentials({
+      id: 'credentials',
+      credentials: { email: {}, password: {} },
+      async authorize(credentials) {
+        const user = await checkPasswordLoginAsync(credentials?.email, credentials?.password)
+        return user ? { id: user.id, email: user.email, name: user.email } : null
+      },
+    }),
   ],
   callbacks: {
-    signIn({ profile }) {
+    signIn({ account, profile }) {
+      if (account?.provider === 'credentials') return true
       return isAllowedSignInAsync(profile?.email)
     },
   },

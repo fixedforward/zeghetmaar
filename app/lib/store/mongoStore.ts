@@ -319,13 +319,14 @@ interface UserDoc extends Document {
   isAdmin: boolean
   createdAt: string
   disabled?: true
+  passwordHash?: string
   driveFolders?: UserDriveFolders
   preferences?: UserPreferences
 }
 
 function toUser(doc: UserDoc): AppUser {
-  const { _id, ...rest } = doc
-  return { id: _id, ...rest }
+  const { _id, passwordHash, ...rest } = doc
+  return { id: _id, ...rest, ...(passwordHash ? { hasPassword: true as const } : {}) }
 }
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
@@ -370,11 +371,10 @@ function createUsersStore(getDbAsync: GetDbAsync, now: () => string): UsersStore
     },
     addAsync: email => insertAsync(email, false),
     setDisabledAsync: (id, disabled) => updateAsync(id, { disabled: disabled ? true : undefined }),
-    setPasswordHashAsync() {
-      throw new Error('Not implemented')
-    },
-    getPasswordHashAsync() {
-      throw new Error('Not implemented')
+    setPasswordHashAsync: (id, passwordHash) => updateAsync(id, { passwordHash }),
+    async getPasswordHashAsync(id) {
+      const doc = await (await usersAsync()).findOne({ _id: id })
+      return doc?.passwordHash ?? null
     },
     setDriveFoldersAsync: (id, folders) => updateAsync(id, { driveFolders: folders }),
     async setPreferencesAsync(id, preferences) {

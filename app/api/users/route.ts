@@ -3,6 +3,7 @@ import { store } from '@/app/lib/store'
 import { UserEmailTakenError } from '@/app/lib/store/types'
 import { requireAdminAsync } from '@/app/lib/currentUser'
 import { readJsonBody } from '@/app/lib/requestBody'
+import { PASSWORD_TOO_SHORT, hashPasswordAsync, isValidPassword } from '@/app/lib/password'
 
 async function usersResponseAsync(status = 200) {
   return NextResponse.json({ users: await store.users.listAsync() }, { status })
@@ -38,10 +39,18 @@ export async function PUT(req: NextRequest) {
   if (current.response) return current.response
 
   const body = await readJsonBody(req)
-  const { id, disabled } = body
-  if (typeof id !== 'string' || !id || typeof disabled !== 'boolean') {
+  const { id, disabled, password } = body
+  if (typeof id !== 'string' || !id || (typeof disabled !== 'boolean' && password === undefined)) {
     return NextResponse.json({ error: 'Ongeldige aanvraag.' }, { status: 400 })
   }
+
+  if (password !== undefined) {
+    if (!isValidPassword(password)) return NextResponse.json({ error: PASSWORD_TOO_SHORT }, { status: 400 })
+    const withPassword = await store.users.setPasswordHashAsync(id, await hashPasswordAsync(password))
+    if (!withPassword) return NextResponse.json({ error: 'Gebruiker niet gevonden.' }, { status: 404 })
+  }
+
+  if (typeof disabled !== 'boolean') return usersResponseAsync()
   if (id === current.user.id) {
     return NextResponse.json({ error: 'Je kunt jezelf niet uitschakelen.' }, { status: 400 })
   }
