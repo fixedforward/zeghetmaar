@@ -9,7 +9,6 @@ const { requireAdminMock, getBedrockMock, createMock, config } = vi.hoisted(() =
   config: { aiProviders: {} as { bedrock?: { apiKey: string; region: string } } },
 }))
 
-vi.mock('@/auth', () => ({ auth: async () => ({ user: { email: 'me@example.com' } }) }))
 vi.mock('@/app/lib/currentUser', () => ({ requireAdminAsync: requireAdminMock }))
 vi.mock('@/app/lib/store', () => ({ store: { settings: { getBedrockAsync: getBedrockMock } } }))
 vi.mock('@/app/lib/config', () => ({ config }))

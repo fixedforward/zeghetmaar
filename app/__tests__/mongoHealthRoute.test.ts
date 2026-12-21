@@ -8,7 +8,6 @@ const { requireAdminMock, getDbMock, commandMock } = vi.hoisted(() => ({
   commandMock: vi.fn(),
 }))
 
-vi.mock('@/auth', () => ({ auth: async () => ({ user: { email: 'me@example.com' } }) }))
 vi.mock('@/app/lib/currentUser', () => ({ requireAdminAsync: requireAdminMock }))
 vi.mock('@/app/lib/mongoClient', () => ({ getMongoDbAsync: getDbMock }))
 

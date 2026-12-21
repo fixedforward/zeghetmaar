@@ -5,6 +5,7 @@ import { useSession, signIn, signOut } from 'next-auth/react'
 import type { Tab } from './types'
 import { DEFAULT_MODEL } from './config/models'
 import { useWords } from './hooks/useWords'
+import { useMe } from './hooks/useMe'
 import { useAiChat } from './hooks/useAiChat'
 import { usePhrasePractice } from './hooks/usePhrasePractice'
 import { useListeningTree } from './hooks/useListeningTree'
@@ -49,6 +50,7 @@ export default function HomeClient() {
   const [activeModel, setActiveModel] = useState(DEFAULT_MODEL)
   const [authError, setAuthError] = useState<string | null>(null)
   const { data: session, status } = useSession()
+  const { isAdmin } = useMe(!!session)
   const taaleilandenTracker = usePracticeTracker('taaleilanden', !!session)
   const afbeeldingenTracker = usePracticeTracker('afbeeldingen', !!session)
   const luisterenTracker = usePracticeTracker('luisteren', !!session)
@@ -220,7 +222,7 @@ export default function HomeClient() {
         theme={theme}
         setTheme={setTheme}
         session={session}
-        isAdmin={false}
+        isAdmin={isAdmin}
         onSignIn={() => signIn('google')}
         onSignOut={() => signOut()}
         tabSettings={tabSettings}

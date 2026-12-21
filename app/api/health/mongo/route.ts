@@ -1,12 +1,10 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/auth'
+import { requireAdminAsync } from '@/app/lib/currentUser'
 import { getMongoDbAsync } from '@/app/lib/mongoClient'
 
-const UNAUTHORIZED = { error: 'Login om feature te gebruiken.' }
-
 export async function GET() {
-  const session = await auth()
-  if (!session) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireAdminAsync()
+  if (current.response) return current.response
 
   const startedAt = Date.now()
   try {

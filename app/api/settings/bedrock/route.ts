@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
 import { store } from '@/app/lib/store'
 import { config } from '@/app/lib/config'
 import { getBedrockConfigAsync } from '@/app/lib/bedrockSettings'
 import { isValidAwsRegion, parseBedrockKey } from '@/app/lib/bedrockKey'
 import { readJsonBody } from '@/app/lib/requestBody'
-
-const UNAUTHORIZED = { error: 'Login om feature te gebruiken.' }
+import { requireAdminAsync } from '@/app/lib/currentUser'
 
 // Never returns the key itself.
 async function bedrockStatusAsync() {
@@ -22,12 +20,14 @@ async function bedrockStatusAsync() {
 }
 
 export async function GET() {
-  if (!(await auth())) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireAdminAsync()
+  if (current.response) return current.response
   return NextResponse.json(await bedrockStatusAsync())
 }
 
 export async function PUT(req: NextRequest) {
-  if (!(await auth())) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireAdminAsync()
+  if (current.response) return current.response
 
   const body = await readJsonBody(req)
   const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : ''
@@ -49,7 +49,8 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE() {
-  if (!(await auth())) return NextResponse.json(UNAUTHORIZED, { status: 401 })
+  const current = await requireAdminAsync()
+  if (current.response) return current.response
   await store.settings.clearBedrockAsync()
   return NextResponse.json(await bedrockStatusAsync())
 }
