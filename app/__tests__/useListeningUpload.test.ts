@@ -184,4 +184,28 @@ describe('useListeningUpload', () => {
     expect(broken.result.current.uploading).toBe(false)
     expect(broken.onDone).not.toHaveBeenCalled()
   })
+
+  it('deleteVideoAsync sends DELETE for the video and then calls onDone', async () => {
+    vi.mocked(fetch).mockResolvedValue(ok({ ok: true }))
+    const onDone = vi.fn()
+    const { result } = renderHook(() => useListeningUpload(FOLDERS, onDone))
+
+    await act(async () => { await result.current.deleteVideoAsync('vid1') })
+
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledWith('/api/luisteren/media/vid1', expect.objectContaining({ method: 'DELETE' }))
+    expect(onDone).toHaveBeenCalledOnce()
+    expect(result.current.error).toBeNull()
+  })
+
+  it('deleteVideoAsync shows the error of the server and does not call onDone', async () => {
+    vi.mocked(fetch).mockResolvedValue(fail('Bestand niet gevonden.'))
+    const onDone = vi.fn()
+    const { result } = renderHook(() => useListeningUpload(FOLDERS, onDone))
+
+    await act(async () => { await result.current.deleteVideoAsync('vid1') })
+
+    expect(result.current.error).toBe('Bestand niet gevonden.')
+    expect(onDone).not.toHaveBeenCalled()
+  })
 })

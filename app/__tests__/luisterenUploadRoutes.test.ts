@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
 const {
-  requireUserMock, requireFoldersMock, isInsideMock, usageMock, filesListMock, filesGetMock, userFilesCreateMock, userFilesUpdateMock, userClientTokenMock, getBucketMock, startUploadMock,
+  requireUserMock, requireFoldersMock, isInsideMock, usageMock, filesListMock, filesGetMock, filesUpdateMock, userFilesCreateMock, userFilesUpdateMock, userClientTokenMock, getBucketMock, startUploadMock,
 } = vi.hoisted(() => ({
   requireUserMock: vi.fn(),
   requireFoldersMock: vi.fn(),
@@ -12,6 +12,7 @@ const {
   usageMock: vi.fn(),
   filesListMock: vi.fn(),
   filesGetMock: vi.fn(),
+  filesUpdateMock: vi.fn(),
   userFilesCreateMock: vi.fn(),
   userFilesUpdateMock: vi.fn(),
   userClientTokenMock: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock('@/app/lib/driveFolder', async importOriginal => ({
 }))
 vi.mock('@/app/lib/store', () => ({ store: { settings: { getDriveBucketAsync: getBucketMock } } }))
 vi.mock('@/app/lib/driveClient', () => ({
-  getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock } }),
+  getDriveClient: () => ({ files: { list: filesListMock, get: filesGetMock, update: filesUpdateMock } }),
   getUserDriveClient: (token: string) => {
     userClientTokenMock(token)
     return { files: { create: userFilesCreateMock, update: userFilesUpdateMock } }
@@ -42,6 +43,7 @@ vi.mock('@/app/lib/driveUpload', () => ({ startResumableUploadAsync: startUpload
 
 import { POST as startUpload } from '../api/luisteren/upload/route'
 import { POST as addSubtitles } from '../api/luisteren/subtitles/route'
+import { DELETE as deleteMedia } from '../api/luisteren/media/[id]/route'
 import { STORAGE_FULL, STORAGE_LIMIT_BYTES } from '../lib/storageQuota'
 
 const DRIVE_NOT_CONNECTED = 'Drive is niet gekoppeld. Vraag de beheerder om Drive te koppelen.'
@@ -63,6 +65,9 @@ function postSubtitles(fields: Record<string, string>, file: Blob | null = new B
   return addSubtitles(new NextRequest('http://localhost/api/luisteren/subtitles', { method: 'POST', body: form }))
 }
 
+const removeVideo = (id = VIDEO_ID) =>
+  deleteMedia(new NextRequest(`http://localhost/api/luisteren/media/${id}`, { method: 'DELETE' }), { params: Promise.resolve({ id }) })
+
 beforeEach(() => {
   vi.resetAllMocks()
   requireUserMock.mockImplementation(async () => loggedInAs())
@@ -74,6 +79,7 @@ beforeEach(() => {
   filesListMock.mockResolvedValue({ data: { files: [] } })
   userFilesCreateMock.mockResolvedValue({ data: { id: 'new-id' } })
   userFilesUpdateMock.mockResolvedValue({ data: { id: 'existing-srt' } })
+  filesUpdateMock.mockResolvedValue({ data: {} })
 })
 
 const everyRoute = () => [
@@ -317,5 +323,71 @@ describe('POST /api/luisteren/subtitles', () => {
 
     userFilesCreateMock.mockRejectedValue({ response: { data: { error: 'invalid_grant' } } })
     expect((await postSubtitles({ videoId: VIDEO_ID })).status).toBe(503)
+  })
+})
+
+describe('DELETE /api/luisteren/media/[id]', () => {
+  const answerDrive = (siblings: { id: string, name: string, mimeType: string }[], video = { name: 'Les 1.mp4', mimeType: 'video/mp4', parents: ['sub-folder'] }) => {
+    filesGetMock.mockResolvedValue({ data: video })
+    filesListMock.mockImplementation(({ q }: { q: string }) => Promise.resolve({ data: { files: q.startsWith("'sub-folder'") ? siblings : [] } }))
+  }
+  const movedIds = () => filesUpdateMock.mock.calls.map(([args]) => args.fileId)
+
+  it('answers 401 when logged out and 403 without access, without touching Drive', async () => {
+    requireUserMock.mockImplementation(async () => loggedOut())
+    expect((await removeVideo()).status).toBe(401)
+    requireUserMock.mockImplementation(async () => noAccess())
+    expect((await removeVideo()).status).toBe(403)
+
+    expect(requireFoldersMock).not.toHaveBeenCalled()
+    expect(filesGetMock).not.toHaveBeenCalled()
+    expect(filesListMock).not.toHaveBeenCalled()
+    expect(filesUpdateMock).not.toHaveBeenCalled()
+  })
+
+  it('moves the video and its same-name .srt to the Afvalbak of the user, with the service account', async () => {
+    answerDrive([
+      { id: VIDEO_ID, name: 'Les 1.mp4', mimeType: 'video/mp4' },
+      { id: 'srt-1', name: 'Les 1.srt', mimeType: 'application/x-subrip' },
+      { id: 'srt-other', name: 'Les 2.srt', mimeType: 'application/x-subrip' },
+    ])
+
+    const res = await removeVideo()
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true })
+    expect(isInsideMock).toHaveBeenCalledWith(VIDEO_ID, 'listen-a')
+    expect(movedIds().sort()).toEqual([VIDEO_ID, 'srt-1'].sort())
+    for (const [args] of filesUpdateMock.mock.calls) {
+      expect(args).toEqual(expect.objectContaining({ addParents: 'bin-a', removeParents: 'sub-folder' }))
+    }
+    expect(userFilesUpdateMock).not.toHaveBeenCalled()
+  })
+
+  it('moves a video without an .srt alone', async () => {
+    answerDrive([{ id: VIDEO_ID, name: 'Les 1.mp4', mimeType: 'video/mp4' }, { id: 'srt-other', name: 'Les 2.srt', mimeType: 'application/x-subrip' }])
+
+    expect((await removeVideo()).status).toBe(200)
+
+    expect(movedIds()).toEqual([VIDEO_ID])
+    expect(filesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ addParents: 'bin-a', removeParents: 'sub-folder' }))
+  })
+
+  it('answers 404 without moving anything for a file of another user, or an id that is not a Drive id', async () => {
+    answerDrive([])
+    isInsideMock.mockResolvedValue(false)
+    expect((await removeVideo()).status).toBe(404)
+
+    isInsideMock.mockResolvedValue(true)
+    expect((await removeVideo('../etc')).status).toBe(400)
+
+    expect(filesUpdateMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 without moving anything for a file that is not an .mp3 or .mp4 file', async () => {
+    answerDrive([], { name: 'foto.jpg', mimeType: 'image/jpeg', parents: ['sub-folder'] })
+
+    expect((await removeVideo()).status).toBe(404)
+    expect(filesUpdateMock).not.toHaveBeenCalled()
   })
 })

@@ -40,3 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Kon bestand niet laden.' }, { status: status === 404 || status === 416 ? status : 500 })
   }
 }
+
+export async function DELETE(_req: NextRequest, _context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+  throw new Error('Not implemented')
+}
