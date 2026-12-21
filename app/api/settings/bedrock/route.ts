@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { store } from '@/app/lib/store'
+import { config } from '@/app/lib/config'
 import { getBedrockConfigAsync } from '@/app/lib/bedrockSettings'
 import { isValidAwsRegion, parseBedrockKey } from '@/app/lib/bedrockKey'
 import { readJsonBody } from '@/app/lib/requestBody'
@@ -10,8 +11,14 @@ const UNAUTHORIZED = { error: 'Login om feature te gebruiken.' }
 // Never returns the key itself.
 async function bedrockStatusAsync() {
   const current = await getBedrockConfigAsync()
-  if (!current) return { source: null, region: null, expiresAt: null }
-  return { source: current.source, region: current.bedrock.region, expiresAt: parseBedrockKey(current.bedrock.apiKey).expiresAt }
+  const hasConfigKey = !!config.aiProviders?.bedrock
+  if (!current) return { source: null, region: null, expiresAt: null, hasConfigKey }
+  return {
+    source: current.source,
+    region: current.bedrock.region,
+    expiresAt: parseBedrockKey(current.bedrock.apiKey).expiresAt,
+    hasConfigKey,
+  }
 }
 
 export async function GET() {

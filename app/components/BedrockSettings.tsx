@@ -2,13 +2,23 @@ import { useEffect, useState } from 'react'
 import { useBedrockSettings, type BedrockStatus } from '../hooks/useBedrockSettings'
 import { useHealthCheck } from '../hooks/useHealthCheck'
 
+const SOURCE_LABELS = { settings: 'uit de database (hier opgeslagen)', config: 'uit config.json' } as const
+
 function statusText(status: BedrockStatus): string {
   if (!status.source) return 'Nog geen API-key ingesteld.'
-  const where = status.source === 'settings' ? 'Ingesteld hier' : 'Ingesteld in config.json'
   const expiry = status.expiresAt
     ? ` · verloopt ${new Date(status.expiresAt).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
     : ''
-  return `${where} · regio ${status.region}${expiry}`
+  return `Gebruikte key: ${SOURCE_LABELS[status.source]} · regio ${status.region}${expiry}`
+}
+
+function fallbackText(status: BedrockStatus): string {
+  if (status.source === 'settings') {
+    return status.hasConfigKey
+      ? 'config.json heeft ook een key. Die wordt gebruikt als je deze verwijdert.'
+      : 'config.json heeft geen key. Na Verwijderen werkt de AI niet meer.'
+  }
+  return 'Een key die je hier opslaat, gaat vóór config.json.'
 }
 
 export function BedrockSettings() {
@@ -29,7 +39,12 @@ export function BedrockSettings() {
   return (
     <div className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Amazon Bedrock</p>
-      {status && <p className="text-sm text-gray-700">{statusText(status)}</p>}
+      {status && (
+        <>
+          <p className="text-sm text-gray-700">{statusText(status)}</p>
+          <p className="text-xs text-gray-500">{fallbackText(status)}</p>
+        </>
+      )}
       <input
         type="password"
         aria-label="Bedrock API-key"
@@ -56,7 +71,7 @@ export function BedrockSettings() {
         </button>
         {status?.source === 'settings' && (
           <button onClick={clearAsync} disabled={saving} className="text-sm border rounded px-2 py-1 bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-50">
-            Verwijderen
+            Verwijderen uit database
           </button>
         )}
         <button

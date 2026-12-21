@@ -4,6 +4,7 @@ export interface BedrockStatus {
   source: 'settings' | 'config' | null
   region: string | null
   expiresAt: string | null
+  hasConfigKey: boolean
 }
 
 export function useBedrockSettings() {

@@ -48,10 +48,10 @@ describe('/api/settings/bedrock', () => {
   })
 
   it('GET says nothing is set, or that config.json holds the key', async () => {
-    expect(await (await GET()).json()).toEqual({ source: null, region: null, expiresAt: null })
+    expect(await (await GET()).json()).toEqual({ source: null, region: null, expiresAt: null, hasConfigKey: false })
 
     config.aiProviders.bedrock = { apiKey: 'ABSKfromconfig', region: 'us-east-1' }
-    expect(await (await GET()).json()).toEqual({ source: 'config', region: 'us-east-1', expiresAt: null })
+    expect(await (await GET()).json()).toEqual({ source: 'config', region: 'us-east-1', expiresAt: null, hasConfigKey: true })
   })
 
   it('saves a short-term key with the region and expiry from the key, and never returns the key', async () => {
@@ -61,7 +61,7 @@ describe('/api/settings/bedrock', () => {
 
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body).toEqual({ source: 'settings', region: 'eu-west-1', expiresAt: '2026-12-19T03:46:32.000Z' })
+    expect(body).toEqual({ source: 'settings', region: 'eu-west-1', expiresAt: '2026-12-19T03:46:32.000Z', hasConfigKey: false })
     expect(JSON.stringify(body)).not.toContain('bedrock-api-key')
     expect(await store.settings.getBedrockAsync()).toEqual({ apiKey, region: 'eu-west-1' })
   })
@@ -79,7 +79,7 @@ describe('/api/settings/bedrock', () => {
 
     const res = await put({ apiKey: ' ABSKlongterm ', region: 'eu-west-1' })
 
-    expect(await res.json()).toEqual({ source: 'settings', region: 'eu-west-1', expiresAt: null })
+    expect(await res.json()).toEqual({ source: 'settings', region: 'eu-west-1', expiresAt: null, hasConfigKey: false })
     expect(await store.settings.getBedrockAsync()).toEqual({ apiKey: 'ABSKlongterm', region: 'eu-west-1' })
   })
 
@@ -90,7 +90,7 @@ describe('/api/settings/bedrock', () => {
 
     const res = await DELETE()
 
-    expect(await res.json()).toEqual({ source: 'config', region: 'us-east-1', expiresAt: null })
+    expect(await res.json()).toEqual({ source: 'config', region: 'us-east-1', expiresAt: null, hasConfigKey: true })
     expect(await store.settings.getBedrockAsync()).toBeNull()
   })
 })
