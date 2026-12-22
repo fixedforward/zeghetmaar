@@ -21,11 +21,11 @@ async function findFolderIdAsync(parentId: string, name: string): Promise<string
 }
 
 export async function ensureUserFoldersAsync(user: AppUser): Promise<UserDriveFolders> {
-  const saved = user.driveFolders
-  if (saved?.root && saved.listening && saved.vocabulary && saved.bin) return saved
-
   const usersRoot = config.database.googleUsersFolder?.folderId
   if (!usersRoot) throw new UsersFolderNotSetError(USERS_FOLDER_NOT_SET)
+
+  const saved = user.driveFolders?.usersRoot === usersRoot ? user.driveFolders : undefined
+  if (saved?.root && saved.listening && saved.vocabulary && saved.bin) return saved
 
   let drive: ReturnType<typeof getUserDriveClient> | undefined
   const makeFolderAsync = async (parentId: string, name: string): Promise<string> => {
@@ -46,6 +46,7 @@ export async function ensureUserFoldersAsync(user: AppUser): Promise<UserDriveFo
 
   const root = await ensureFolderAsync(usersRoot, user.email, saved?.root)
   const folders: UserDriveFolders = {
+    usersRoot,
     root,
     listening: await ensureFolderAsync(root, USER_FOLDER_NAMES.listening, saved?.listening),
     vocabulary: await ensureFolderAsync(root, USER_FOLDER_NAMES.vocabulary, saved?.vocabulary),

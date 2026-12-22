@@ -83,6 +83,8 @@ export interface SettingsStore {
 }
 
 export interface UserDriveFolders {
+  // The googleUsersFolder these ids were found under, so a changed folder in the config makes them be looked up again.
+  usersRoot?: string
   root: string
   listening: string
   vocabulary: string

@@ -89,7 +89,7 @@ describe('userFolders', () => {
 
       const folders = await ensureUserFoldersAsync(user)
 
-      expect(folders).toEqual({ root: 'email-folder', listening: 'listening-1', vocabulary: 'vocabulary-1', bin: 'bin-1' })
+      expect(folders).toEqual({ usersRoot: USERS_ROOT, root: 'email-folder', listening: 'listening-1', vocabulary: 'vocabulary-1', bin: 'bin-1' })
       expect(drive.createMock).not.toHaveBeenCalled()
       expect(drive.tokenMock).not.toHaveBeenCalled()
       noBucket.mockRestore()
@@ -106,7 +106,8 @@ describe('userFolders', () => {
         { name: USER_FOLDER_NAMES.bin, parent: folders.root },
       ])
       expect(drive.createMock.mock.calls.every(([args]) => args.requestBody.mimeType === FOLDER && args.supportsAllDrives === true)).toBe(true)
-      expect(new Set(Object.values(folders)).size).toBe(4)
+      expect(new Set([folders.root, folders.listening, folders.vocabulary, folders.bin]).size).toBe(4)
+      expect(folders.usersRoot).toBe(USERS_ROOT)
     })
 
     it('makes only what is missing under an existing email folder', async () => {
@@ -142,7 +143,7 @@ describe('userFolders', () => {
     })
 
     it('makes no Drive call at all for a user who already has all the ids', async () => {
-      const saved = { root: 'r', listening: 'l', vocabulary: 'v', bin: 'b' }
+      const saved = { usersRoot: USERS_ROOT, root: 'r', listening: 'l', vocabulary: 'v', bin: 'b' }
       await store.users.setDriveFoldersAsync(user.id, saved)
       const withFolders = (await store.users.getByIdAsync(user.id))!
 
@@ -162,6 +163,43 @@ describe('userFolders', () => {
 
       expect(drive.listMock).not.toHaveBeenCalled()
       expect(drive.createMock).not.toHaveBeenCalled()
+    })
+
+    it('looks the folders up again when the users folder in the config changed, and saves the new ids', async () => {
+      await store.users.setDriveFoldersAsync(user.id, { usersRoot: 'old-users-root', root: 'old-r', listening: 'old-l', vocabulary: 'old-v', bin: 'old-b' })
+      seedFullTree(USER_A)
+
+      const folders = await ensureUserFoldersAsync((await store.users.getByIdAsync(user.id))!)
+
+      const expected = { usersRoot: USERS_ROOT, root: 'email-folder', listening: 'listening-1', vocabulary: 'vocabulary-1', bin: 'bin-1' }
+      expect(folders).toEqual(expected)
+      expect(drive.createMock).not.toHaveBeenCalled()
+      expect((await store.users.getByIdAsync(user.id))?.driveFolders).toEqual(expected)
+    })
+
+    it('does not reuse a single old id when the users folder changed', async () => {
+      await store.users.setDriveFoldersAsync(user.id, { usersRoot: 'old-users-root', root: 'old-r', listening: 'old-l', vocabulary: 'old-v', bin: 'old-b' })
+      seed({ id: 'email-folder', name: USER_A, parent: USERS_ROOT })
+
+      const folders = await ensureUserFoldersAsync((await store.users.getByIdAsync(user.id))!)
+
+      expect(folders.root).toBe('email-folder')
+      expect(Object.values(folders)).not.toEqual(expect.arrayContaining(['old-l']))
+      expect(created()).toEqual([
+        { name: USER_FOLDER_NAMES.listening, parent: 'email-folder' },
+        { name: USER_FOLDER_NAMES.vocabulary, parent: 'email-folder' },
+        { name: USER_FOLDER_NAMES.bin, parent: 'email-folder' },
+      ])
+    })
+
+    it('looks the folders up again for ids saved without the users folder they belong to', async () => {
+      await store.users.setDriveFoldersAsync(user.id, { root: 'old-r', listening: 'old-l', vocabulary: 'old-v', bin: 'old-b' })
+      seedFullTree(USER_A)
+
+      const folders = await ensureUserFoldersAsync((await store.users.getByIdAsync(user.id))!)
+
+      expect(folders).toEqual({ usersRoot: USERS_ROOT, root: 'email-folder', listening: 'listening-1', vocabulary: 'vocabulary-1', bin: 'bin-1' })
+      expect(drive.listMock).toHaveBeenCalled()
     })
 
     it('throws DriveNotConnectedError when something is missing and there is no bucket', async () => {
@@ -189,7 +227,7 @@ describe('userFolders', () => {
       seedFullTree(USER_A)
 
       expect(await requireUserFoldersAsync(user)).toEqual({
-        folders: { root: 'email-folder', listening: 'listening-1', vocabulary: 'vocabulary-1', bin: 'bin-1' },
+        folders: { usersRoot: USERS_ROOT, root: 'email-folder', listening: 'listening-1', vocabulary: 'vocabulary-1', bin: 'bin-1' },
       })
     })
 
