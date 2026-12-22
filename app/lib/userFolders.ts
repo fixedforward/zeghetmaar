@@ -20,6 +20,9 @@ async function findFolderIdAsync(parentId: string, name: string): Promise<string
   return files.find(file => file.mimeType === FOLDER_MIME && file.name === name)?.id ?? undefined
 }
 
+// Requests at the same time (e.g. a page of pictures) share one lookup, or each would make the missing folders.
+const lookupsInFlight = new Map<string, Promise<UserDriveFolders>>()
+
 export async function ensureUserFoldersAsync(user: AppUser): Promise<UserDriveFolders> {
   const usersRoot = config.database.googleUsersFolder?.folderId
   if (!usersRoot) throw new UsersFolderNotSetError(USERS_FOLDER_NOT_SET)
@@ -27,6 +30,15 @@ export async function ensureUserFoldersAsync(user: AppUser): Promise<UserDriveFo
   const saved = user.driveFolders?.usersRoot === usersRoot ? user.driveFolders : undefined
   if (saved?.root && saved.listening && saved.vocabulary && saved.bin) return saved
 
+  const key = `${user.id}:${usersRoot}`
+  const running = lookupsInFlight.get(key)
+  if (running) return running
+  const lookup = lookUpUserFoldersAsync(user, usersRoot, saved).finally(() => lookupsInFlight.delete(key))
+  lookupsInFlight.set(key, lookup)
+  return lookup
+}
+
+async function lookUpUserFoldersAsync(user: AppUser, usersRoot: string, saved: UserDriveFolders | undefined): Promise<UserDriveFolders> {
   let drive: ReturnType<typeof getUserDriveClient> | undefined
   const makeFolderAsync = async (parentId: string, name: string): Promise<string> => {
     if (!drive) {

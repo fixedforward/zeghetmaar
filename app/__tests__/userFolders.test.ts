@@ -165,6 +165,30 @@ describe('userFolders', () => {
       expect(drive.createMock).not.toHaveBeenCalled()
     })
 
+    it('lets calls at the same time share one lookup, so the missing folders are made only once', async () => {
+      const results = await Promise.all([ensureUserFoldersAsync(user), ensureUserFoldersAsync(user), ensureUserFoldersAsync(user)])
+
+      expect(created()).toEqual([
+        { name: USER_A, parent: USERS_ROOT },
+        { name: USER_FOLDER_NAMES.listening, parent: results[0].root },
+        { name: USER_FOLDER_NAMES.vocabulary, parent: results[0].root },
+        { name: USER_FOLDER_NAMES.bin, parent: results[0].root },
+      ])
+      expect(results[1]).toEqual(results[0])
+      expect(results[2]).toEqual(results[0])
+    })
+
+    it('starts a new lookup after a shared one failed', async () => {
+      const noBucket = vi.spyOn(store.settings, 'getDriveBucketAsync').mockResolvedValue(null)
+      const failed = await Promise.allSettled([ensureUserFoldersAsync(user), ensureUserFoldersAsync(user)])
+      noBucket.mockRestore()
+
+      expect(failed.map(r => r.status)).toEqual(['rejected', 'rejected'])
+      const folders = await ensureUserFoldersAsync(user)
+      expect(folders.usersRoot).toBe(USERS_ROOT)
+      expect(created()).toHaveLength(4)
+    })
+
     it('looks the folders up again when the users folder in the config changed, and saves the new ids', async () => {
       await store.users.setDriveFoldersAsync(user.id, { usersRoot: 'old-users-root', root: 'old-r', listening: 'old-l', vocabulary: 'old-v', bin: 'old-b' })
       seedFullTree(USER_A)
