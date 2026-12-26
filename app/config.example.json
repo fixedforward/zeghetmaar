@@ -4,6 +4,12 @@
       "_comment": "optional: an Amazon Bedrock API key and the region it was made in; enables the AI features",
       "apiKey": "ABSK...",
       "region": "eu-west-1"
+    },
+    "selfHosted": {
+      "_comment": "optional: your own OpenAI-compatible server (Ollama, vLLM, llama.cpp, LM Studio); when set, every AI call goes here instead of Bedrock",
+      "baseUrl": "http://gpu-box.tail1234.ts.net:11434/v1",
+      "model": "qwen3:8b",
+      "apiKey": "optional"
     }
   },
   "database": {

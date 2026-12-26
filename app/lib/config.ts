@@ -1,14 +1,23 @@
 import { readFileSync } from 'fs'
 import path from 'path'
+import { parseWebUrl } from './url'
 
 export interface BedrockConfig {
   apiKey: string
   region: string
 }
 
+// An OpenAI-compatible server (Ollama, vLLM, llama.cpp, LM Studio), e.g. Qwen 3 on your own machine reached over Tailscale.
+export interface SelfHostedModelConfig {
+  baseUrl: string
+  model: string
+  apiKey?: string
+}
+
 export interface AppConfig {
   aiProviders?: {
     bedrock?: BedrockConfig
+    selfHosted?: SelfHostedModelConfig
   }
   database: {
     mongodb: {
@@ -41,6 +50,11 @@ export function validateConfig(raw: Record<string, unknown>): AppConfig {
   if (bedrock) {
     if (!bedrock.apiKey) missing.push('aiProviders.bedrock.apiKey')
     if (!bedrock.region) missing.push('aiProviders.bedrock.region')
+  }
+  const selfHosted = ai?.selfHosted as Record<string, unknown> | undefined
+  if (selfHosted) {
+    if (typeof selfHosted.baseUrl !== 'string' || !parseWebUrl(selfHosted.baseUrl)) missing.push('aiProviders.selfHosted.baseUrl (an http(s) url)')
+    if (typeof selfHosted.model !== 'string' || !selfHosted.model.trim()) missing.push('aiProviders.selfHosted.model')
   }
 
   const db = raw.database as Record<string, unknown> | undefined

@@ -1,20 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUserAsync } from '@/app/lib/currentUser'
 import { DEFAULT_MODEL } from '@/app/config/models'
-import { bedrockChatAsync, createBedrockClient } from '@/app/lib/bedrockChat'
 import { aiLimitResponseAsync } from '@/app/lib/aiUsage'
-import { getBedrockConfigAsync } from '@/app/lib/bedrockSettings'
+import { aiChatAsync, getAiProviderAsync, NO_AI_PROVIDER } from '@/app/lib/aiProvider'
 import {
   parsePictureDescription, PICTURE_DESCRIPTION_PROMPT, PICTURE_DESCRIPTION_REQUEST, readUploadedPictureAsync,
 } from '@/app/lib/pictureUpload'
 
-// Claude looks at the picture and drafts its file name and meaning: { name, text }.
+// The AI looks at the picture and drafts its file name and meaning: { name, text }; your own model needs to see images (e.g. Qwen3-VL).
 export async function POST(req: NextRequest) {
   const currentUser = await requireUserAsync()
   if (currentUser.response) return currentUser.response
 
-  const current = await getBedrockConfigAsync()
-  if (!current) return NextResponse.json({ error: 'Bedrock is niet ingesteld (Instellingen → Amazon Bedrock).' }, { status: 500 })
+  const provider = await getAiProviderAsync()
+  if (!provider) return NextResponse.json({ error: NO_AI_PROVIDER }, { status: 500 })
 
   let form: FormData
   try {
@@ -30,7 +29,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited
 
   try {
-    const response = await bedrockChatAsync(createBedrockClient(current.bedrock), DEFAULT_MODEL, PICTURE_DESCRIPTION_PROMPT, [
+    const response = await aiChatAsync(provider, DEFAULT_MODEL, PICTURE_DESCRIPTION_PROMPT, [
       { type: 'image', source: { type: 'base64', media_type: picture.mimeType, data: picture.data.toString('base64') } },
       { type: 'text', text: PICTURE_DESCRIPTION_REQUEST },
     ])

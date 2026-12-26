@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { TEST_USER, loggedInAs, loggedOut, noAccess } from './helpers/currentUserMock'
 
-const { config, createMock, getBedrockMock, requireUserMock } = vi.hoisted(() => ({
-  config: { aiProviders: {} as { bedrock?: { apiKey: string; region: string } } },
+const { config, createMock, getBedrockMock, requireUserMock, fetchMock } = vi.hoisted(() => ({
+  config: { aiProviders: {} as { bedrock?: { apiKey: string; region: string }; selfHosted?: { baseUrl: string; model: string } } },
+  fetchMock: vi.fn(),
   createMock: vi.fn(),
   getBedrockMock: vi.fn(),
   requireUserMock: vi.fn(),
@@ -30,8 +31,14 @@ beforeEach(() => {
   vi.clearAllMocks()
   requireUserMock.mockImplementation(async () => loggedInAs())
   config.aiProviders.bedrock = { apiKey: 'bedrock-key', region: 'eu-west-1' }
+  config.aiProviders.selfHosted = undefined
   getBedrockMock.mockResolvedValue(null)
   createMock.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Dag!' }] })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('POST /api/chat', () => {
@@ -89,7 +96,35 @@ describe('POST /api/chat', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
-  it('answers 500 when Bedrock is not configured', async () => {
+  it('answers through your own model when aiProviders.selfHosted is set, and leaves Bedrock alone', async () => {
+    config.aiProviders.selfHosted = { baseUrl: 'http://gpu-box.tail1234.ts.net:11434/v1', model: 'qwen3:8b' }
+    fetchMock.mockResolvedValue(Response.json({ choices: [{ message: { content: '<think>Kort.</think>Dag!' } }] }))
+
+    const res = await POST(chatRequest({ prompt: 'Vertaal', text: 'Bye', model: DEFAULT_MODEL }))
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ response: 'Dag!' })
+    expect(fetchMock.mock.calls[0][0]).toBe('http://gpu-box.tail1234.ts.net:11434/v1/chat/completions')
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      model: 'qwen3:8b',
+      messages: [{ role: 'system', content: 'Vertaal' }, { role: 'user', content: 'Bye' }],
+      stream: false,
+    })
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 502 when your own model cannot be reached', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    config.aiProviders.selfHosted = { baseUrl: 'http://gpu-box.tail1234.ts.net:11434/v1', model: 'qwen3:8b' }
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+
+    const res = await POST(chatRequest({ prompt: 'Vertaal', text: 'Bye' }))
+
+    expect(res.status).toBe(502)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 500 when no AI is configured', async () => {
     config.aiProviders.bedrock = undefined
 
     const res = await POST(chatRequest({ prompt: 'Vertaal' }))

@@ -18,7 +18,7 @@ Playwright is installed for e2e tests but has no npm script; invoke it directly.
 
 ## Notes
 
-- Runtime config (API keys, `auth.adminEmail` (the admin, who invites the other users),
+- Runtime config (API keys, an optional own model `aiProviders.selfHosted` that replaces Bedrock when set, `auth.adminEmail` (the admin, who invites the other users),
   `database.mongodb` and `database.serviceAccount` (both required) and the Drive folder
   `database.googleUsersFolder`) comes from `app/config.json` — the latter is git-ignored;
   see `app/config.example.json`. Every route needs a logged-in user and all data is per user.

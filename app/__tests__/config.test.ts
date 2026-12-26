@@ -84,6 +84,22 @@ describe('validateConfig', () => {
     expect(() => validateConfig(withBedrock({ apiKey: 'k' }))).toThrow(/aiProviders\.bedrock\.region/)
   })
 
+  it('keeps an optional self-hosted model', () => {
+    const selfHosted = { baseUrl: 'http://gpu-box.tail1234.ts.net:11434/v1', model: 'qwen3:8b', apiKey: 'secret' }
+
+    const result = validateConfig({ ...validConfig, aiProviders: { ...validConfig.aiProviders, selfHosted } })
+
+    expect(result.aiProviders?.selfHosted).toEqual(selfHosted)
+  })
+
+  it('throws when the self-hosted model misses its url or model name, or the url is not http(s)', () => {
+    const withModel = (selfHosted: Record<string, unknown>) => ({ ...validConfig, aiProviders: { ...validConfig.aiProviders, selfHosted } })
+
+    expect(() => validateConfig(withModel({ model: 'qwen3:8b' }))).toThrow(/aiProviders\.selfHosted\.baseUrl/)
+    expect(() => validateConfig(withModel({ baseUrl: 'gpu-box:11434/v1', model: 'qwen3:8b' }))).toThrow(/aiProviders\.selfHosted\.baseUrl/)
+    expect(() => validateConfig(withModel({ baseUrl: 'http://gpu-box:11434/v1' }))).toThrow(/aiProviders\.selfHosted\.model/)
+  })
+
   it('accepts a config without an AI provider and ignores a leftover OpenRouter key', () => {
     expect(() => validateConfig({ ...validConfig, aiProviders: undefined })).not.toThrow()
     expect(() => validateConfig({ ...validConfig, aiProviders: { openRouterApiKey: 'sk-or-old' } })).not.toThrow()

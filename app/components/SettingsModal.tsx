@@ -173,6 +173,17 @@ export function SettingsModal(props: Props) {
           ))}
         </div>
 
+        {showAdmin && (
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Eigen model</p>
+            <p className="text-xs text-gray-500">
+              Een eigen server (bijv. Qwen 3 via Tailscale) staat in config.json onder aiProviders.selfHosted. Staat die er, dan
+              gebruikt de app hem in plaats van Amazon Bedrock.
+            </p>
+            <a href="/model-chat" className="text-sm text-blue-600 hover:underline">Chat met je eigen model →</a>
+          </div>
+        )}
+
         {showAdmin && <BedrockSettings />}
 
         {showAdmin && <DriveSettings />}
